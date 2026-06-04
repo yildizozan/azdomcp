@@ -1,0 +1,36 @@
+## Production overrides for the mcp namespace.
+##
+## Secrets and the Azure DevOps Server URL are intentionally NOT in this file.
+## Create the PAT secret once, then pass the server URL at deploy time:
+##
+##   kubectl -n mcp create secret generic azdomcp-credentials --from-literal=AZDO_PAT=<token>
+##   helm -n mcp upgrade --install azdomcp ./helm/azdomcp \
+##     -f helm/azdomcp/values-prod.yaml \
+##     --set azdo.serverUrl=https://<your-azure-devops-server>
+
+image:
+  repository: yildizozan/azdomcp
+  tag: "0.1.0"
+
+azdo:
+  collection: DefaultCollection
+  apiVersion: "6.0"
+  existingSecret: azdomcp-credentials
+
+ingress:
+  enabled: true
+  className: nginx
+  annotations:
+    nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
+    # MCP Streamable HTTP uses SSE — disable proxy buffering, long read timeout.
+    nginx.ingress.kubernetes.io/proxy-buffering: "off"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+  hosts:
+    - host: azdomcp.defacto.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls:
+    - secretName: defacto-com-tls
+      hosts:
+        - azdomcp.defacto.com
