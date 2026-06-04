@@ -4,9 +4,9 @@ MCP endpoint (Streamable HTTP), in-cluster:
   http://{{ include "azdomcp.fullname" . }}.{{ .Release.Namespace }}.svc.cluster.local:{{ .Values.service.port }}{{ .Values.azdo.http.path }}
 
 Try it from your machine:
-  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "azdomcp.fullname" . }} {{ .Values.service.port }}:{{ .Values.service.port }}
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "azdomcp.fullname" . }} 8080:{{ .Values.service.port }}
   # then point an HTTP MCP client at:
-  #   http://localhost:{{ .Values.service.port }}{{ .Values.azdo.http.path }}
+  #   http://localhost:8080{{ .Values.azdo.http.path }}
 
 {{- if not .Values.azdo.serverUrl }}
 

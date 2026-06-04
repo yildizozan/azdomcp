@@ -49,7 +49,8 @@ azdo:
 
 service:
   type: ClusterIP
-  port: 8080
+  # Service listens on 80 and forwards to the container's http port (8080).
+  port: 80
 
 ingress:
   enabled: false
