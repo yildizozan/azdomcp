@@ -1,0 +1,17 @@
+# Build output
+/bin/
+azdomcp
+
+# Local secrets / overrides — never commit a real PAT
+.mcp.local.json
+*.env
+.env
+
+# Go
+*.test
+*.out
+
+# Editor
+.idea/
+.vscode/
+.DS_Store
