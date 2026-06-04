@@ -1,6 +1,6 @@
 # Build output
 /bin/
-azdomcp
+/azdomcp
 
 # Local secrets / overrides — never commit a real PAT
 .mcp.local.json

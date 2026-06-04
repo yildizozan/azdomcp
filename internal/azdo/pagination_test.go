@@ -1,0 +1,95 @@
+package azdo
+
+import (
+	"context"
+	"encoding/base64"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+)
+
+// newTestClient returns a Client wired to the given test server.
+func newTestClient(ts *httptest.Server) *Client {
+	return &Client{
+		baseURL:               ts.URL,
+		collection:            "DefaultCollection",
+		pat:                   "secret",
+		apiVersion:            "6.0",
+		releaseCoreAPIVersion: "6.0",
+		releaseLogAPIVersion:  "6.0-preview.2",
+		logMaxBytes:           1024,
+		httpClient:            ts.Client(),
+	}
+}
+
+func TestGetAllPagedFollowsContinuationToken(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Auth header must be PAT Basic with empty username.
+		wantAuth := "Basic " + base64.StdEncoding.EncodeToString([]byte(":secret"))
+		if r.Header.Get("Authorization") != wantAuth {
+			t.Errorf("auth header = %q, want %q", r.Header.Get("Authorization"), wantAuth)
+		}
+		// api-version must always be present.
+		if r.URL.Query().Get("api-version") != "6.0" {
+			t.Errorf("missing api-version, query=%q", r.URL.RawQuery)
+		}
+		if r.URL.Path != "/DefaultCollection/_apis/projects" {
+			t.Errorf("unexpected path %q", r.URL.Path)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Query().Get("continuationToken") == "" {
+			w.Header().Set("x-ms-continuationtoken", "PAGE2")
+			_, _ = w.Write([]byte(`{"count":2,"value":[{"id":"a"},{"id":"b"}]}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"count":1,"value":[{"id":"c"}]}`))
+	}))
+	defer ts.Close()
+
+	c := newTestClient(ts)
+	items, err := c.ListProjects(context.Background(), "", 100)
+	if err != nil {
+		t.Fatalf("ListProjects: %v", err)
+	}
+	if len(items) != 3 {
+		t.Fatalf("got %d items, want 3", len(items))
+	}
+	if !strings.Contains(string(items[2]), `"c"`) {
+		t.Fatalf("third item = %s, want it to contain \"c\"", items[2])
+	}
+}
+
+func TestGetAllPagedRespectsLimit(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("x-ms-continuationtoken", "more")
+		_, _ = w.Write([]byte(`{"count":3,"value":[{"id":"a"},{"id":"b"},{"id":"c"}]}`))
+	}))
+	defer ts.Close()
+
+	c := newTestClient(ts)
+	items, err := c.ListProjects(context.Background(), "", 2)
+	if err != nil {
+		t.Fatalf("ListProjects: %v", err)
+	}
+	if len(items) != 2 {
+		t.Fatalf("got %d items, want 2 (limit)", len(items))
+	}
+}
+
+func TestDoRequestParsesADOError(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNotFound)
+		_, _ = w.Write([]byte(`{"message":"The project does not exist","typeKey":"ProjectDoesNotExistException"}`))
+	}))
+	defer ts.Close()
+
+	c := newTestClient(ts)
+	_, err := c.GetBuild(context.Background(), "Nope", 1)
+	if err == nil {
+		t.Fatal("expected error, got nil")
+	}
+	if !strings.Contains(err.Error(), "The project does not exist") || !strings.Contains(err.Error(), "404") {
+		t.Fatalf("error = %v, want it to include status 404 and ADO message", err)
+	}
+}

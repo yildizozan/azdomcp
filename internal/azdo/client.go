@@ -1,0 +1,155 @@
+// Package azdo is a thin REST client for Azure DevOps Server (on-premises / TFS).
+// It knows nothing about MCP: it builds collection/project URLs, attaches PAT
+// Basic auth, injects the per-operation api-version, and returns decoded JSON,
+// log text, or a bounded ZIP manifest. The tools package adapts it to MCP.
+package azdo
+
+import (
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"strings"
+
+	"azdomcp/internal/config"
+)
+
+// Client talks to a single Azure DevOps Server collection over REST.
+type Client struct {
+	baseURL               string // e.g. https://tfs.company.com:8080/tfs (no trailing slash)
+	collection            string // e.g. DefaultCollection
+	pat                   string
+	apiVersion            string // Core/Build, e.g. 6.0
+	releaseCoreAPIVersion string // release definitions/releases list+get, e.g. 6.0
+	releaseLogAPIVersion  string // release logs (task + aggregate zip), e.g. 6.0-preview.2
+
+	logMaxBytes   int
+	zipMaxBytes   int64
+	zipMaxEntries int
+
+	httpClient *http.Client
+}
+
+// NewClient builds a Client from validated config and a prepared http.Client.
+func NewClient(cfg *config.Config, httpClient *http.Client) *Client {
+	return &Client{
+		baseURL:               cfg.ServerURL,
+		collection:            cfg.Collection,
+		pat:                   cfg.PAT,
+		apiVersion:            cfg.APIVersion,
+		releaseCoreAPIVersion: cfg.ReleaseCoreAPIVersion,
+		releaseLogAPIVersion:  cfg.ReleaseLogAPIVersion,
+		logMaxBytes:           cfg.LogMaxBytes,
+		zipMaxBytes:           cfg.ZipMaxBytes,
+		zipMaxEntries:         cfg.ZipMaxEntries,
+		httpClient:            httpClient,
+	}
+}
+
+// authHeader returns the PAT Basic auth header value (empty username).
+func (c *Client) authHeader() string {
+	return "Basic " + base64.StdEncoding.EncodeToString([]byte(":"+c.pat))
+}
+
+// newRequest builds a GET request, injecting api-version into the query (without
+// clobbering an explicit one) and setting auth + Accept.
+func (c *Client) newRequest(ctx context.Context, rawURL, apiVersion, accept string) (*http.Request, error) {
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return nil, fmt.Errorf("bad url %q: %w", rawURL, err)
+	}
+	q := u.Query()
+	if apiVersion != "" && q.Get("api-version") == "" {
+		q.Set("api-version", apiVersion)
+	}
+	u.RawQuery = q.Encode()
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Authorization", c.authHeader())
+	if accept != "" {
+		req.Header.Set("Accept", accept)
+	}
+	return req, nil
+}
+
+// doRequest executes a GET and, on a non-2xx status, reads+parses the ADO error
+// body and returns it (closing the body). On success it returns the open response;
+// the caller MUST close resp.Body.
+func (c *Client) doRequest(ctx context.Context, rawURL, apiVersion, accept string) (*http.Response, error) {
+	req, err := c.newRequest(ctx, rawURL, apiVersion, accept)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := c.httpClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		defer resp.Body.Close()
+		return nil, c.parseError(resp)
+	}
+	return resp, nil
+}
+
+// doJSON fetches rawURL and decodes the JSON body into out.
+func (c *Client) doJSON(ctx context.Context, rawURL, apiVersion string, out any) error {
+	resp, err := c.doRequest(ctx, rawURL, apiVersion, "application/json")
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if err := json.NewDecoder(resp.Body).Decode(out); err != nil {
+		return fmt.Errorf("decode response: %w", err)
+	}
+	return nil
+}
+
+// doRaw fetches rawURL and returns the body as json.RawMessage (full fidelity,
+// no field loss). Used for single-object GETs returned verbatim to the model.
+func (c *Client) doRaw(ctx context.Context, rawURL, apiVersion string) (json.RawMessage, error) {
+	var out json.RawMessage
+	if err := c.doJSON(ctx, rawURL, apiVersion, &out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// doText fetches rawURL as plain text and returns it truncated to logMaxBytes
+// (the bool reports whether truncation occurred).
+func (c *Client) doText(ctx context.Context, rawURL, apiVersion string) (string, bool, error) {
+	resp, err := c.doRequest(ctx, rawURL, apiVersion, "text/plain")
+	if err != nil {
+		return "", false, err
+	}
+	defer resp.Body.Close()
+	// Read one byte past the cap to detect truncation without buffering the whole log.
+	limited := io.LimitReader(resp.Body, int64(c.logMaxBytes)+1)
+	data, err := io.ReadAll(limited)
+	if err != nil {
+		return "", false, fmt.Errorf("read log: %w", err)
+	}
+	if len(data) > c.logMaxBytes {
+		return string(data[:c.logMaxBytes]), true, nil
+	}
+	return string(data), false, nil
+}
+
+// parseError reads an ADO error body and wraps it with the HTTP status.
+func (c *Client) parseError(resp *http.Response) error {
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+	var e ErrorResponse
+	if json.Unmarshal(body, &e) == nil && e.Message != "" {
+		return fmt.Errorf("azure devops %d: %s", resp.StatusCode, e.Message)
+	}
+	msg := strings.TrimSpace(string(body))
+	if msg == "" {
+		msg = resp.Status
+	}
+	return fmt.Errorf("azure devops %d: %s", resp.StatusCode, msg)
+}

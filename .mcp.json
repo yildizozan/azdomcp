@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "azure-devops-server": {
+      "command": "./bin/azdomcp",
+      "env": {
+        "AZDO_SERVER_URL": "https://tfs.company.com:8080/tfs",
+        "AZDO_COLLECTION": "DefaultCollection",
+        "AZDO_PAT": "${AZDO_PAT}"
+      }
+    }
+  }
+}

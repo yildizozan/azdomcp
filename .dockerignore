@@ -1,0 +1,17 @@
+# Keep the build context small and never ship secrets/binaries into it.
+.git/
+.gitignore
+.idea/
+bin/
+/azdomcp
+
+# Secrets / local-only
+.env
+*.env
+.mcp.local.json
+
+# Not needed to build the binary
+scripts/
+*.md
+Dockerfile
+.dockerignore

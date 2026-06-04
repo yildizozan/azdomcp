@@ -1,0 +1,28 @@
+package tools
+
+import (
+	"context"
+
+	"github.com/mark3labs/mcp-go/mcp"
+	"github.com/mark3labs/mcp-go/server"
+
+	"azdomcp/internal/azdo"
+)
+
+func registerProjects(s *server.MCPServer, c *azdo.Client) {
+	listProjects := mcp.NewTool("list_projects",
+		mcp.WithDescription("List projects in the Azure DevOps Server collection."),
+		mcp.WithString("state_filter",
+			mcp.Description("Project state filter (default wellFormed)."),
+			mcp.Enum("wellFormed", "all", "deleted", "createPending"),
+		),
+		mcp.WithInteger("list_limit", mcp.Description("Max results (default 100, max 1000).")),
+	)
+	s.AddTool(listProjects, func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		items, err := c.ListProjects(ctx, req.GetString("state_filter", ""), limitOf(req))
+		if err != nil {
+			return errResult("list_projects: %v", err), nil
+		}
+		return listResult("projects", items)
+	})
+}

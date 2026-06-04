@@ -1,0 +1,125 @@
+## azdomcp Helm values.
+
+replicaCount: 1
+
+image:
+  repository: azdomcp
+  # Defaults to the chart appVersion when empty.
+  tag: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+## --- azdomcp configuration (maps to AZDO_* env vars) ---
+azdo:
+  # REQUIRED. Base URL incl. scheme/host/port + /tfs virtual dir if present.
+  # Excludes the collection. e.g. https://devops.yildizozan.com
+  serverUrl: ""
+  collection: "DefaultCollection"
+  # Core/Build api-version. Server 2022->7.0, 2020->6.0, 2019->5.0.
+  apiVersion: "6.0"
+  # Release api-versions (empty = image defaults: 6.0 / 6.0-preview.2).
+  releaseCoreApiVersion: ""
+  releaseLogApiVersion: ""
+  # Empty = image defaults (60s / 256 KiB).
+  timeoutSecs: ""
+  logMaxBytes: ""
+
+  # Transport. The image/Service assume http for a long-running pod.
+  transport: "http"
+  http:
+    addr: "0.0.0.0:8080"
+    path: "/mcp"
+    # Set true to scale horizontally (no per-pod MCP sessions).
+    stateless: false
+
+  # TLS to the Azure DevOps Server.
+  tlsInsecure: false
+  # Inline PEM CA bundle to trust an internal CA (mounted, AZDO_CA_CERT set).
+  caCert: ""
+
+  ## --- PAT (required by the server) ---
+  # Option A: let the chart create a Secret from this value (dev/test only).
+  pat: ""
+  # Option B (recommended): reference an existing Secret holding the PAT.
+  existingSecret: ""
+  existingSecretPatKey: "AZDO_PAT"
+
+service:
+  type: ClusterIP
+  port: 8080
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts:
+    - host: azdomcp.local
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    cpu: 250m
+    memory: 128Mi
+
+autoscaling:
+  enabled: false
+  minReplicas: 1
+  maxReplicas: 5
+  targetCPUUtilizationPercentage: 80
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+
+podAnnotations: {}
+podLabels: {}
+
+## Pod runs unprivileged (matches the Wolfi image uid 65532).
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+  fsGroup: 65532
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+## TCP probes — the /mcp endpoint needs POST+session, so a TCP check is the
+## reliable liveness/readiness signal.
+livenessProbe:
+  tcpSocket:
+    port: http
+  initialDelaySeconds: 5
+  periodSeconds: 15
+  timeoutSeconds: 3
+  failureThreshold: 3
+readinessProbe:
+  tcpSocket:
+    port: http
+  initialDelaySeconds: 3
+  periodSeconds: 10
+  timeoutSeconds: 3
+  failureThreshold: 3
+
+## Extra container env (list of {name,value} or valueFrom entries).
+extraEnv: []
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
