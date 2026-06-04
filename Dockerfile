@@ -12,19 +12,20 @@
 # (Defaults to HTTP transport on :8080 — see ENV below. Provide the PAT via an
 #  env var or a secret; never bake it into the image.)
 
-# ---- build stage ----
-FROM golang:1.26 AS build
+# ---- build stage (runs on the native builder, cross-compiles to the target) ----
+FROM --platform=$BUILDPLATFORM golang:1.26 AS build
 WORKDIR /src
 
 # Download modules first for better layer caching.
 COPY go.mod go.sum ./
 RUN --mount=type=cache,target=/go/pkg/mod go mod download
 
-# Build a static, stripped binary (no CGO).
+# Build a static, stripped binary (no CGO) for the requested target platform.
 COPY . .
+ARG TARGETOS TARGETARCH
 RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
-    CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" \
+    CGO_ENABLED=0 GOOS=${TARGETOS:-linux} GOARCH=${TARGETARCH} go build -trimpath -ldflags="-s -w" \
         -o /out/azdomcp ./cmd/azdomcp
 
 # ---- runtime stage: Chainguard Wolfi ----
