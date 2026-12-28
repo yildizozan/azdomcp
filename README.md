@@ -74,8 +74,8 @@ All configuration is via environment variables.
 | `AZDO_TLS_INSECURE` | Skip TLS verification — escape hatch only | `false` | No |
 | `AZDO_TIMEOUT_SECS` | Per-request HTTP timeout | `60` | No |
 | `AZDO_LOG_MAX_BYTES` | Max log **text** bytes before truncation | `262144` (256 KiB) | No |
-| `AZDO_ZIP_MAX_BYTES` | Max release-logs ZIP download + decompressed bytes | `26214400` (25 MiB) | No |
-| `AZDO_ZIP_MAX_ENTRIES` | Max entries read from a release-logs ZIP | `500` | No |
+| `AZDO_ZIP_MAX_BYTES` | Max release-logs ZIP download bytes | `26214400` (25 MiB) | No |
+| `AZDO_ZIP_MAX_ENTRIES` | Max entries listed from a release-logs ZIP | `500` | No |
 | `AZDO_TRANSPORT` | Transport: `stdio` or `http` (Streamable HTTP) | `stdio` | No |
 | `AZDO_HTTP_ADDR` | Listen address when `AZDO_TRANSPORT=http` | `:8080` | No |
 | `AZDO_HTTP_PATH` | Streamable HTTP endpoint path | `/mcp` | No |

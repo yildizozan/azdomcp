@@ -62,8 +62,8 @@ func (c *Client) GetReleaseTaskLog(ctx context.Context, project string, releaseI
 }
 
 // GetReleaseLogsZip downloads the aggregate release-logs ZIP and returns a bounded
-// manifest (never raw bytes). It enforces the download-size, entry-count, and
-// decompressed-size caps to guard against oversized archives / zip bombs.
+// manifest (never raw bytes). It enforces the download-size and entry-count caps.
+// Entries are only listed, never decompressed.
 func (c *Client) GetReleaseLogsZip(ctx context.Context, project string, releaseID int) (*ZipManifest, error) {
 	u := c.projectURL(project, fmt.Sprintf("release/releases/%d/logs", releaseID))
 	resp, err := c.doRequest(ctx, u, c.releaseLogAPIVersion, "application/zip")
@@ -86,22 +86,16 @@ func (c *Client) GetReleaseLogsZip(ctx context.Context, project string, releaseI
 	}
 
 	m := &ZipManifest{
-		Mode: "aggregate",
-		Note: "call get_release_logs again with environment_id/phase_id/task_id (or log_url from get_release) for the full text of a single task",
+		Mode:    "aggregate",
+		Entries: []ZipEntry{},
+		Note:    "call get_release_logs again with environment_id/phase_id/task_id (or log_url from get_release) for the full text of a single task",
 	}
-	var decompressed int64
 	for _, f := range zr.File {
 		if len(m.Entries) >= c.zipMaxEntries {
 			m.Truncated = true
 			break
 		}
-		size := int64(f.UncompressedSize64)
-		if decompressed+size > c.zipMaxBytes {
-			m.Truncated = true
-			break
-		}
-		decompressed += size
-		m.Entries = append(m.Entries, ZipEntry{Name: f.Name, SizeBytes: size})
+		m.Entries = append(m.Entries, ZipEntry{Name: f.Name, SizeBytes: int64(f.UncompressedSize64)})
 	}
 	return m, nil
 }

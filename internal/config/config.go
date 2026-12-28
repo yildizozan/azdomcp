@@ -43,7 +43,7 @@ type Config struct {
 	Timeout time.Duration
 	// LogMaxBytes caps log *text* returned before truncation.
 	LogMaxBytes int
-	// ZipMaxBytes caps the release-logs ZIP download and decompressed size.
+	// ZipMaxBytes caps the release-logs ZIP download size.
 	ZipMaxBytes int64
 	// ZipMaxEntries caps the number of entries read from a release-logs ZIP.
 	ZipMaxEntries int
