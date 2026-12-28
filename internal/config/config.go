@@ -56,7 +56,7 @@ type Config struct {
 	// Transport selects how the server speaks MCP: "stdio" (default) or "http".
 	Transport string
 	// HTTPAddr is the Streamable HTTP listen address when Transport=="http"
-	// (e.g. ":8080" or "127.0.0.1:8080"). Default ":8080".
+	// (e.g. ":8080" for all interfaces). Default "127.0.0.1:8080".
 	HTTPAddr string
 	// HTTPPath is the Streamable HTTP endpoint path (default /mcp).
 	HTTPPath string
@@ -80,7 +80,7 @@ func Load() (*Config, error) {
 		CACertPath:            os.Getenv("AZDO_CA_CERT"),
 		TLSInsecure:           getbool("AZDO_TLS_INSECURE", false),
 		Transport:             strings.ToLower(getenv("AZDO_TRANSPORT", "stdio")),
-		HTTPAddr:              getenv("AZDO_HTTP_ADDR", ":8080"),
+		HTTPAddr:              getenv("AZDO_HTTP_ADDR", "127.0.0.1:8080"),
 		HTTPPath:              getenv("AZDO_HTTP_PATH", "/mcp"),
 		HTTPStateless:         getbool("AZDO_HTTP_STATELESS", false),
 		HTTPAllowedOrigins:    getlist("AZDO_HTTP_ALLOWED_ORIGINS"),

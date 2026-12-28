@@ -78,7 +78,7 @@ All configuration is via environment variables.
 | `AZDO_ZIP_MAX_BYTES` | Max release-logs ZIP download bytes | `26214400` (25 MiB) | No |
 | `AZDO_ZIP_MAX_ENTRIES` | Max entries listed from a release-logs ZIP | `500` | No |
 | `AZDO_TRANSPORT` | Transport: `stdio` or `http` (Streamable HTTP) | `stdio` | No |
-| `AZDO_HTTP_ADDR` | Listen address when `AZDO_TRANSPORT=http` | `:8080` | No |
+| `AZDO_HTTP_ADDR` | Listen address when `AZDO_TRANSPORT=http` (the Docker image sets `0.0.0.0:8080`) | `127.0.0.1:8080` | No |
 | `AZDO_HTTP_PATH` | Streamable HTTP endpoint path | `/mcp` | No |
 | `AZDO_HTTP_ALLOWED_ORIGINS` | Comma-separated browser origins that may call the HTTP endpoint; other requests with an `Origin` header get 403 | — | No |
 | `AZDO_HTTP_STATELESS` | Serve without persistent MCP sessions (simpler for `curl`/tests) | `false` | No |
@@ -185,15 +185,15 @@ server itself: do that separately for each agent.
 
 By default the server speaks **stdio** (one process per client, launched by the MCP
 client). Set `AZDO_TRANSPORT=http` to serve over **Streamable HTTP** instead — useful
-for a shared/long-running instance or remote clients. The listen address defaults to
-`:8080` and is overridable with `AZDO_HTTP_ADDR`:
+for a shared/long-running instance or remote clients. The server listens on
+`127.0.0.1:8080` only; to accept remote clients set `AZDO_HTTP_ADDR`, e.g. `:8080`:
 
 ```sh
 AZDO_SERVER_URL=https://tfs.company.com:8080/tfs \
 AZDO_PAT=... \
 AZDO_TRANSPORT=http \
 ./bin/azdomcp
-# -> listening on http://:8080/mcp   (override with AZDO_HTTP_ADDR=127.0.0.1:9000)
+# -> listening on http://127.0.0.1:8080/mcp   (override with AZDO_HTTP_ADDR=:9000)
 ```
 
 Point an HTTP-capable MCP client at it:

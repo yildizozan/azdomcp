@@ -37,6 +37,7 @@ func TestLoadDefaultsAndTrim(t *testing.T) {
 	t.Setenv("AZDO_API_VERSION", "")
 	t.Setenv("AZDO_RELEASE_CORE_API_VERSION", "")
 	t.Setenv("AZDO_RELEASE_LOG_API_VERSION", "")
+	t.Setenv("AZDO_HTTP_ADDR", "")
 
 	c, err := Load()
 	if err != nil {
@@ -56,6 +57,9 @@ func TestLoadDefaultsAndTrim(t *testing.T) {
 	}
 	if c.Timeout != 60*time.Second {
 		t.Errorf("Timeout default = %v", c.Timeout)
+	}
+	if c.HTTPAddr != "127.0.0.1:8080" {
+		t.Errorf("HTTPAddr default = %q, want loopback only", c.HTTPAddr)
 	}
 	if c.LogMaxBytes != 256*1024 {
 		t.Errorf("LogMaxBytes default = %d", c.LogMaxBytes)
