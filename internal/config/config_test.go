@@ -116,3 +116,19 @@ func TestLoadAllowedOrigins(t *testing.T) {
 		t.Errorf("HTTPAllowedOrigins = %q, want %q", c.HTTPAllowedOrigins, want)
 	}
 }
+
+// ServeMux panics on a path without a leading slash.
+func TestLoadNormalizesHTTPPath(t *testing.T) {
+	t.Setenv("AZDO_SERVER_URL", "https://tfs.local/tfs")
+	t.Setenv("AZDO_PAT", "tok")
+	for in, want := range map[string]string{"": "/mcp", "mcp": "/mcp", "/mcp/": "/mcp", "/a/b": "/a/b", "/": "/"} {
+		t.Setenv("AZDO_HTTP_PATH", in)
+		c, err := Load()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c.HTTPPath != want {
+			t.Errorf("HTTPPath(%q) = %q, want %q", in, c.HTTPPath, want)
+		}
+	}
+}

@@ -81,7 +81,7 @@ func Load() (*Config, error) {
 		TLSInsecure:           getbool("AZDO_TLS_INSECURE", false),
 		Transport:             strings.ToLower(getenv("AZDO_TRANSPORT", "stdio")),
 		HTTPAddr:              getenv("AZDO_HTTP_ADDR", "127.0.0.1:8080"),
-		HTTPPath:              getenv("AZDO_HTTP_PATH", "/mcp"),
+		HTTPPath:              "/" + strings.Trim(getenv("AZDO_HTTP_PATH", "/mcp"), "/"),
 		HTTPStateless:         getbool("AZDO_HTTP_STATELESS", false),
 		HTTPAllowedOrigins:    getlist("AZDO_HTTP_ALLOWED_ORIGINS"),
 	}
