@@ -3,6 +3,7 @@ package config
 import (
 	"crypto/tls"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -96,5 +97,18 @@ func TestLoadRejectsBadNumbers(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func TestLoadAllowedOrigins(t *testing.T) {
+	t.Setenv("AZDO_SERVER_URL", "https://tfs.local/tfs")
+	t.Setenv("AZDO_PAT", "tok")
+	t.Setenv("AZDO_HTTP_ALLOWED_ORIGINS", " https://a.example/, ,http://localhost:3000")
+	c, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"https://a.example", "http://localhost:3000"}; !slices.Equal(c.HTTPAllowedOrigins, want) {
+		t.Errorf("HTTPAllowedOrigins = %q, want %q", c.HTTPAllowedOrigins, want)
 	}
 }

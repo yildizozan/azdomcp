@@ -9,6 +9,7 @@ package main
 import (
 	"fmt"
 	"log"
+	"net/http"
 	"os"
 
 	"github.com/mark3labs/mcp-go/server"
@@ -57,7 +58,11 @@ func main() {
 		log.Printf("azdomcp %s ready on http://%s%s (streamable http, stateless=%t) — collection %s/%s (api-version %s, release %s)",
 			version, cfg.HTTPAddr, cfg.HTTPPath, cfg.HTTPStateless,
 			cfg.ServerURL, cfg.Collection, cfg.APIVersion, cfg.ReleaseCoreAPIVersion)
-		if err := httpSrv.Start(cfg.HTTPAddr); err != nil {
+		srv := &http.Server{
+			Addr:    cfg.HTTPAddr,
+			Handler: newHTTPHandler(httpSrv, cfg.HTTPPath, cfg.HTTPAllowedOrigins),
+		}
+		if err := srv.ListenAndServe(); err != nil {
 			fmt.Fprintf(os.Stderr, "azdomcp: http server error: %v\n", err)
 			os.Exit(1)
 		}

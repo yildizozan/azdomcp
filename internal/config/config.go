@@ -60,6 +60,9 @@ type Config struct {
 	HTTPAddr string
 	// HTTPPath is the Streamable HTTP endpoint path (default /mcp).
 	HTTPPath string
+	// HTTPAllowedOrigins lists the browser origins that may call the HTTP
+	// endpoint. Requests without an Origin header are always allowed.
+	HTTPAllowedOrigins []string
 	// HTTPStateless serves without persistent MCP sessions (simpler for curl/tests).
 	HTTPStateless bool
 }
@@ -80,6 +83,7 @@ func Load() (*Config, error) {
 		HTTPAddr:              getenv("AZDO_HTTP_ADDR", ":8080"),
 		HTTPPath:              getenv("AZDO_HTTP_PATH", "/mcp"),
 		HTTPStateless:         getbool("AZDO_HTTP_STATELESS", false),
+		HTTPAllowedOrigins:    getlist("AZDO_HTTP_ALLOWED_ORIGINS"),
 	}
 
 	var timeoutSecs, zipMaxBytes int
@@ -166,6 +170,17 @@ func getPositiveInt(key string, def int) (int, error) {
 		return 0, fmt.Errorf("%s must be a positive integer, got %q", key, v)
 	}
 	return n, nil
+}
+
+// getlist reads a comma-separated list of origins.
+func getlist(key string) []string {
+	var out []string
+	for _, v := range strings.Split(os.Getenv(key), ",") {
+		if v = strings.TrimRight(strings.TrimSpace(v), "/"); v != "" {
+			out = append(out, v)
+		}
+	}
+	return out
 }
 
 func getbool(key string, def bool) bool {

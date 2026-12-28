@@ -80,6 +80,7 @@ All configuration is via environment variables.
 | `AZDO_TRANSPORT` | Transport: `stdio` or `http` (Streamable HTTP) | `stdio` | No |
 | `AZDO_HTTP_ADDR` | Listen address when `AZDO_TRANSPORT=http` | `:8080` | No |
 | `AZDO_HTTP_PATH` | Streamable HTTP endpoint path | `/mcp` | No |
+| `AZDO_HTTP_ALLOWED_ORIGINS` | Comma-separated browser origins that may call the HTTP endpoint; other requests with an `Origin` header get 403 | — | No |
 | `AZDO_HTTP_STATELESS` | Serve without persistent MCP sessions (simpler for `curl`/tests) | `false` | No |
 
 ### Server version → api-version
