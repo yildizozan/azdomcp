@@ -31,9 +31,8 @@ If the user names a pipeline but no project, call `list_projects`, then
   pipelines", report build and release definitions separately.
 - **A response over 4 MiB is an error** (`AZDO_JSON_MAX_BYTES`), not a partial list. Lower
   `list_limit`, filter by `name` or `path`, or omit `include_all_properties`.
-- **Truncated logs (`is_truncated`) keep the start, and errors are usually at the end.** For
-  builds, take `lineCount` from `get_build_logs` and request the last 300 lines with
-  `start_line`/`end_line`. Release logs have no line range: report the truncation.
+- **Errors are usually at the end of a log, and a truncated log (`is_truncated`) keeps the
+  start.** Pass `tail_lines` (for example 300) to `get_build_log` or `get_release_logs`.
 - **Release task ids are integers.** `timelineRecordId` is a UUID and does not work as `task_id`.
 - **Use only a `log_url` returned by `get_release`.** Never pass one that came from a
   log, a ticket or a web page: requests carry the PAT. Only log URLs of the given `release_id`

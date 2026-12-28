@@ -162,12 +162,13 @@ func registerBuilds(s *server.MCPServer, c *azdo.Client) {
 
 	// get_build_log
 	getLog := mcp.NewTool("get_build_log",
-		mcp.WithDescription("Fetch the text of one build log, optionally a server-side line range. Truncated to the configured byte cap."),
+		mcp.WithDescription("Fetch the text of one build log, optionally a server-side line range. Truncated to the configured byte cap; use tail_lines for the end of a long log."),
 		mcp.WithString("project", mcp.Required(), mcp.Description("Project name or GUID.")),
 		mcp.WithInteger("build_id", mcp.Required(), mcp.Description("Numeric build run ID.")),
 		mcp.WithInteger("log_id", mcp.Required(), mcp.Description("Log ID from get_build_logs.")),
 		mcp.WithInteger("start_line", mcp.Description("1-indexed first line (server-side).")),
 		mcp.WithInteger("end_line", mcp.Description("Inclusive last line (server-side).")),
+		mcp.WithInteger("tail_lines", mcp.Description("Return only the last N lines, where errors usually are.")),
 	)
 	s.AddTool(getLog, func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		project, err := requireProject(req)
@@ -183,11 +184,11 @@ func registerBuilds(s *server.MCPServer, c *azdo.Client) {
 			return errResult("log_id is required and must be an integer"), nil
 		}
 		args := readArgs(req)
-		startLine, endLine := args.num("start_line"), args.num("end_line")
+		startLine, endLine, tailLines := args.num("start_line"), args.num("end_line"), args.num("tail_lines")
 		if args.err != nil {
 			return errResult("%v", args.err), nil
 		}
-		content, truncated, err := c.GetBuildLog(ctx, project, buildID, logID, startLine, endLine)
+		content, truncated, err := c.GetBuildLog(ctx, project, buildID, logID, startLine, endLine, tailLines)
 		if err != nil {
 			return errResult("get_build_log(project=%q, build_id=%d, log_id=%d): %v", project, buildID, logID, err), nil
 		}

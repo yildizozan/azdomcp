@@ -61,9 +61,10 @@ func (c *Client) ListBuildLogs(ctx context.Context, project string, buildID int)
 }
 
 // GetBuildLog fetches one build log as text, optionally limited to a server-side
-// line range (startLine/endLine, 1-indexed; pass 0 to omit). The bool reports
-// whether the returned text was truncated to the configured byte cap.
-func (c *Client) GetBuildLog(ctx context.Context, project string, buildID, logID, startLine, endLine int) (string, bool, error) {
+// line range (startLine/endLine, 1-indexed; pass 0 to omit) or to its last
+// tailLines lines. The bool reports that the returned text is not the whole of
+// what was asked for, or, with tailLines, not the whole log.
+func (c *Client) GetBuildLog(ctx context.Context, project string, buildID, logID, startLine, endLine, tailLines int) (string, bool, error) {
 	u := c.projectURL(project, fmt.Sprintf("build/builds/%d/logs/%d", buildID, logID))
 	if startLine > 0 {
 		u = addQuery(u, "startLine", fmt.Sprintf("%d", startLine))
@@ -71,5 +72,5 @@ func (c *Client) GetBuildLog(ctx context.Context, project string, buildID, logID
 	if endLine > 0 {
 		u = addQuery(u, "endLine", fmt.Sprintf("%d", endLine))
 	}
-	return c.doText(ctx, u, c.apiVersion)
+	return c.doText(ctx, u, c.apiVersion, tailLines)
 }

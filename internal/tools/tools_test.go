@@ -160,3 +160,24 @@ func TestListsReportWhetherMoreMayExist(t *testing.T) {
 		}
 	}
 }
+
+// The error is usually at the end of a log, which the byte cap used to cut off.
+func TestLogTail(t *testing.T) {
+	call := newHarness(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.Write([]byte(strings.Repeat("noise\n", 1000) + "error: boom\n"))
+	})
+	for _, tc := range []struct{ tool, args string }{
+		{"get_build_log", `{"project":"P","build_id":1,"log_id":1,"tail_lines":1}`},
+		{"get_release_logs", `{"project":"P","release_id":1,"environment_id":1,"phase_id":1,"task_id":1,"tail_lines":1}`},
+	} {
+		res, _ := call(tc.tool, tc.args)
+		if !strings.Contains(res.text(), `"content":"error: boom\n"`) || !strings.Contains(res.text(), `"is_truncated":true`) {
+			t.Errorf("%s: text = %.200s", tc.tool, res.text())
+		}
+	}
+	// The aggregate manifest has no text to tail.
+	res, seen := call("get_release_logs", `{"project":"P","release_id":1,"tail_lines":5}`)
+	if !res.IsError || !strings.Contains(res.text(), "tail_lines") || len(seen) != 0 {
+		t.Errorf("aggregate: isError=%v text=%.200s sent=%v", res.IsError, res.text(), seen)
+	}
+}

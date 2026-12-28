@@ -49,8 +49,8 @@ func (c *Client) GetRelease(ctx context.Context, project string, releaseID int) 
 // is empty, the documented path is built from the *integer* environment, deploy
 // phase, and task IDs. A logURL that is not a log of this release on the
 // configured server is rejected, because the request carries the PAT. The bool
-// reports truncation to the byte cap.
-func (c *Client) GetReleaseTaskLog(ctx context.Context, project string, releaseID, environmentID, phaseID, taskID int, logURL string) (string, bool, error) {
+// reports truncation; tailLines > 0 returns the last lines instead of the start.
+func (c *Client) GetReleaseTaskLog(ctx context.Context, project string, releaseID, environmentID, phaseID, taskID int, logURL string, tailLines int) (string, bool, error) {
 	u := logURL
 	if u == "" {
 		u = c.projectURL(project, fmt.Sprintf(
@@ -59,7 +59,7 @@ func (c *Client) GetReleaseTaskLog(ctx context.Context, project string, releaseI
 	} else if err := c.checkLogURL(u, releaseID); err != nil {
 		return "", false, fmt.Errorf("log_url rejected: %w; use environment_id, phase_id and task_id instead", err)
 	}
-	return c.doText(ctx, u, c.releaseLogAPIVersion)
+	return c.doText(ctx, u, c.releaseLogAPIVersion, tailLines)
 }
 
 // GetReleaseLogsZip downloads the aggregate release-logs ZIP and returns a bounded

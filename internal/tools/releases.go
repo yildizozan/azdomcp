@@ -124,6 +124,7 @@ func registerReleases(s *server.MCPServer, c *azdo.Client) {
 		mcp.WithInteger("phase_id", mcp.Description("releaseDeployPhaseId — integer.")),
 		mcp.WithInteger("task_id", mcp.Description("ReleaseTask.id — integer (NOT the timelineRecordId UUID).")),
 		mcp.WithString("log_url", mcp.Description("Server-returned ReleaseTask.logUrl of this release (preferred; from get_release).")),
+		mcp.WithInteger("tail_lines", mcp.Description("One task only: return the last N lines, where errors usually are.")),
 	)
 	s.AddTool(getLogs, func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		project, err := requireProject(req)
@@ -137,12 +138,13 @@ func registerReleases(s *server.MCPServer, c *azdo.Client) {
 		args := readArgs(req)
 		logURL := args.str("log_url")
 		env, phase, task := args.num("environment_id"), args.num("phase_id"), args.num("task_id")
+		tailLines := args.num("tail_lines")
 		if args.err != nil {
 			return errResult("%v", args.err), nil
 		}
 
 		if logURL != "" || (env > 0 && phase > 0 && task > 0) {
-			content, truncated, err := c.GetReleaseTaskLog(ctx, project, releaseID, env, phase, task, logURL)
+			content, truncated, err := c.GetReleaseTaskLog(ctx, project, releaseID, env, phase, task, logURL, tailLines)
 			if err != nil {
 				return errResult("get_release_logs(project=%q, release_id=%d, task_id=%d): %v", project, releaseID, task, err), nil
 			}
@@ -154,6 +156,10 @@ func registerReleases(s *server.MCPServer, c *azdo.Client) {
 				"content":        content,
 				"is_truncated":   truncated,
 			})
+		}
+
+		if tailLines > 0 {
+			return errResult("tail_lines needs one task: pass log_url, or environment_id, phase_id and task_id"), nil
 		}
 
 		manifest, err := c.GetReleaseLogsZip(ctx, project, releaseID)

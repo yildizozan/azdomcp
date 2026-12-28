@@ -165,14 +165,18 @@ func (c *Client) doRaw(ctx context.Context, rawURL, apiVersion string) (json.Raw
 	return out, nil
 }
 
-// doText fetches rawURL as plain text and returns it truncated to logMaxBytes
-// (the bool reports whether truncation occurred).
-func (c *Client) doText(ctx context.Context, rawURL, apiVersion string) (string, bool, error) {
+// doText fetches rawURL as plain text, at most logMaxBytes of it: the start, or
+// the last tailLines lines if tailLines > 0. The bool reports that the returned
+// text is not the whole log.
+func (c *Client) doText(ctx context.Context, rawURL, apiVersion string, tailLines int) (string, bool, error) {
 	resp, err := c.doRequest(ctx, rawURL, apiVersion, "text/plain")
 	if err != nil {
 		return "", false, err
 	}
 	defer resp.Body.Close()
+	if tailLines > 0 {
+		return tailText(resp.Body, tailLines, c.logMaxBytes)
+	}
 	// Read one byte past the cap to detect truncation without buffering the whole log.
 	limited := io.LimitReader(resp.Body, int64(c.logMaxBytes)+1)
 	data, err := io.ReadAll(limited)

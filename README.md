@@ -118,12 +118,12 @@ verification entirely and is a last resort (a warning is printed to stderr).
 | `get_build` | One build run |
 | `get_build_timeline` | Stages → jobs → tasks with each record's log id (multi-stage YAML view) |
 | `get_build_logs` | Log index for a build |
-| `get_build_log` | One build log's text (optional `start_line`/`end_line`) |
+| `get_build_log` | One build log's text (optional `start_line`/`end_line`, or `tail_lines`) |
 | `list_release_definitions` | Classic release pipeline definitions |
 | `get_release_definition` | One release definition (optional `$expand`) |
 | `list_releases` | Releases (filter by definition/status) |
 | `get_release` | One release with `$expand=tasks`: environments → phases → tasks (ids + `logUrl`) |
-| `get_release_logs` | One task's text (via ids or `log_url`), or a bounded manifest of the aggregate ZIP |
+| `get_release_logs` | One task's text (via ids or `log_url`, optional `tail_lines`), or a bounded manifest of the aggregate ZIP |
 
 The `list_*` tools return `count` and `has_more`; when `has_more` is true the list may be
 incomplete, so raise `list_limit` or narrow the filters.

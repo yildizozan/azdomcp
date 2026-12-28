@@ -21,7 +21,7 @@ func TestGetReleaseTaskLogRejectsForeignLogURL(t *testing.T) {
 	defer ado.Close()
 
 	c := newTestClient(ado)
-	_, _, err := c.GetReleaseTaskLog(context.Background(), "P", 1, 0, 0, 0, foreign.URL+"/logs")
+	_, _, err := c.GetReleaseTaskLog(context.Background(), "P", 1, 0, 0, 0, foreign.URL+"/logs", 0)
 	if err == nil || !strings.Contains(err.Error(), "log_url") {
 		t.Errorf("err = %v, want a log_url error", err)
 	}
@@ -41,7 +41,7 @@ func TestGetReleaseTaskLogAcceptsServerLogURL(t *testing.T) {
 
 	c := newTestClient(ado)
 	got, _, err := c.GetReleaseTaskLog(context.Background(), "P", 1, 0, 0, 0,
-		ado.URL+"/DefaultCollection/guid/_apis/Release/releases/1/logs")
+		ado.URL+"/DefaultCollection/guid/_apis/Release/releases/1/logs", 0)
 	if err != nil || got != "task log" {
 		t.Fatalf("got %q, %v; want the task log", got, err)
 	}
