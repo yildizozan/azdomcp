@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"unicode/utf8"
 
 	"azdomcp/internal/config"
 )
@@ -199,9 +200,25 @@ func (c *Client) doText(ctx context.Context, rawURL, apiVersion string, tailLine
 		return "", false, fmt.Errorf("read log: %w", err)
 	}
 	if len(data) > c.logMaxBytes {
-		return string(data[:c.logMaxBytes]), true, nil
+		return string(trimUTF8Prefix(data, c.logMaxBytes)), true, nil
 	}
 	return string(data), false, nil
+}
+
+// trimUTF8Prefix cuts data to at most maxBytes without splitting a multi-byte
+// UTF-8 rune.
+func trimUTF8Prefix(data []byte, maxBytes int) []byte {
+	if len(data) <= maxBytes {
+		return data
+	}
+	end := maxBytes
+	for i := 0; i < utf8.UTFMax && end > 0 && !utf8.RuneStart(data[end]); i++ {
+		end--
+	}
+	if end > 0 && !utf8.RuneStart(data[end]) {
+		return data[:maxBytes]
+	}
+	return data[:end]
 }
 
 // maxErrorExcerpt caps a non-JSON error body quoted in an error message.
