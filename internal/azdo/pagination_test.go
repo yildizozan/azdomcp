@@ -3,10 +3,12 @@ package azdo
 import (
 	"context"
 	"encoding/base64"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 // newTestClient returns a Client wired to the given test server.
@@ -91,5 +93,19 @@ func TestDoRequestParsesADOError(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "The project does not exist") || !strings.Contains(err.Error(), "404") {
 		t.Fatalf("error = %v, want it to include status 404 and ADO message", err)
+	}
+}
+
+// A sign-in or proxy HTML page must not flood the model's context.
+func TestDoRequestShortensNonJSONError(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusUnauthorized)
+		_, _ = w.Write([]byte("<html>x" + strings.Repeat("ş", 40000)))
+	}))
+	defer ts.Close()
+
+	_, err := newTestClient(ts).GetBuild(context.Background(), "P", 1)
+	if err == nil || len(err.Error()) > 600 || !utf8.ValidString(err.Error()) || !strings.Contains(err.Error(), "401: <html>x") {
+		t.Fatalf("error (%d bytes) = %.80q, want a short valid UTF-8 excerpt", len(fmt.Sprint(err)), fmt.Sprint(err))
 	}
 }

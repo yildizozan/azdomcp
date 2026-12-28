@@ -140,6 +140,9 @@ func (c *Client) doText(ctx context.Context, rawURL, apiVersion string) (string,
 	return string(data), false, nil
 }
 
+// maxErrorExcerpt caps a non-JSON error body quoted in an error message.
+const maxErrorExcerpt = 500
+
 // parseError reads an ADO error body and wraps it with the HTTP status.
 func (c *Client) parseError(resp *http.Response) error {
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
@@ -148,6 +151,10 @@ func (c *Client) parseError(resp *http.Response) error {
 		return fmt.Errorf("azure devops %d: %s", resp.StatusCode, e.Message)
 	}
 	msg := strings.TrimSpace(string(body))
+	if len(msg) > maxErrorExcerpt {
+		// ToValidUTF8 drops a rune cut in half at the end.
+		msg = strings.ToValidUTF8(msg[:maxErrorExcerpt], "") + "... (truncated)"
+	}
 	if msg == "" {
 		msg = resp.Status
 	}
