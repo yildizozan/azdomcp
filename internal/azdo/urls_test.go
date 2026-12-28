@@ -50,3 +50,23 @@ func TestAddQuery(t *testing.T) {
 		t.Fatalf("addQuery replace = %q, want https://h?a=2", got)
 	}
 }
+
+func TestCheckSameOrigin(t *testing.T) {
+	c := &Client{baseURL: "https://tfs.company.com/tfs"}
+	cases := map[string]bool{
+		"https://tfs.company.com/tfs/C/P/_apis/x":   true,
+		"https://TFS.company.com:443/tfs/C/_apis/x": true,
+		"http://tfs.company.com/tfs/C/_apis/x":      false,
+		"https://tfs.company.com:8443/tfs/x":        false,
+		"https://tfs.company.com.evil.example/x":    false,
+		"https://tfs.company.com@evil.example/x":    false,
+		"//evil.example/x":                          false,
+		"/tfs/C/_apis/x":                            false,
+		"https://tfs.company.com:bad/x":             false,
+	}
+	for raw, ok := range cases {
+		if err := c.checkSameOrigin(raw); (err == nil) != ok {
+			t.Errorf("checkSameOrigin(%q) = %v, want ok=%v", raw, err, ok)
+		}
+	}
+}

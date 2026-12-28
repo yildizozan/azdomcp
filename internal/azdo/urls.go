@@ -3,6 +3,7 @@ package azdo
 import (
 	"fmt"
 	"net/url"
+	"strings"
 )
 
 // collectionURL builds {base}/{collection}/_apis/{apiPath}.
@@ -32,4 +33,35 @@ func addQuery(rawURL, key, value string) string {
 	q.Set(key, value)
 	u.RawQuery = q.Encode()
 	return u.String()
+}
+
+// checkSameOrigin rejects a caller-supplied URL unless its scheme, host and port match
+// the configured server. Every request carries the PAT, so it must not leave that host.
+func (c *Client) checkSameOrigin(rawURL string) error {
+	base, err := url.Parse(c.baseURL)
+	if err != nil {
+		return fmt.Errorf("bad base url: %w", err)
+	}
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return fmt.Errorf("bad url: %w", err)
+	}
+	if origin(u) != origin(base) {
+		return fmt.Errorf("%s is not the configured Azure DevOps Server (%s)", origin(u), origin(base))
+	}
+	return nil
+}
+
+// origin returns scheme://host:port in lower case, with the default port filled in.
+func origin(u *url.URL) string {
+	port := u.Port()
+	if port == "" {
+		switch strings.ToLower(u.Scheme) {
+		case "https":
+			port = "443"
+		case "http":
+			port = "80"
+		}
+	}
+	return strings.ToLower(u.Scheme + "://" + u.Hostname() + ":" + port)
 }

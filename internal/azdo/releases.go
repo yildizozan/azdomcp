@@ -47,13 +47,16 @@ func (c *Client) GetRelease(ctx context.Context, project string, releaseID int) 
 // GetReleaseTaskLog fetches one release task's log text. The most robust path is
 // to pass logURL (the server-returned ReleaseTask.logUrl from GetRelease); when it
 // is empty, the documented path is built from the *integer* environment, deploy
-// phase, and task IDs. The bool reports truncation to the byte cap.
+// phase, and task IDs. A logURL on any other host is rejected, because the request
+// carries the PAT. The bool reports truncation to the byte cap.
 func (c *Client) GetReleaseTaskLog(ctx context.Context, project string, releaseID, environmentID, phaseID, taskID int, logURL string) (string, bool, error) {
 	u := logURL
 	if u == "" {
 		u = c.projectURL(project, fmt.Sprintf(
 			"release/releases/%d/environments/%d/deployPhases/%d/tasks/%d/logs",
 			releaseID, environmentID, phaseID, taskID))
+	} else if err := c.checkSameOrigin(u); err != nil {
+		return "", false, fmt.Errorf("log_url rejected: %w; use environment_id, phase_id and task_id instead", err)
 	}
 	return c.doText(ctx, u, c.releaseLogAPIVersion)
 }
