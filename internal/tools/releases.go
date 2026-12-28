@@ -158,6 +158,10 @@ func registerReleases(s *server.MCPServer, c *azdo.Client) {
 			})
 		}
 
+		if env > 0 || phase > 0 || task > 0 {
+			return errResult("environment_id, phase_id and task_id must all be set together to fetch a task log (or pass log_url)"), nil
+		}
+
 		if tailLines > 0 {
 			return errResult("tail_lines needs one task: pass log_url, or environment_id, phase_id and task_id"), nil
 		}

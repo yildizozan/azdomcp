@@ -88,6 +88,8 @@ func TestUnusableArgumentsAreErrors(t *testing.T) {
 		{"get_build", `{"project":"a\\b","build_id":1}`, "project"},
 		{"get_build_log", `{"project":"P","build_id":1,"log_id":1,"start_line":-300}`, "start_line"},
 		{"get_release_logs", `{"project":"P","release_id":1,"task_id":"x"}`, "task_id"},
+		{"get_release_logs", `{"project":"P","release_id":1,"environment_id":10,"task_id":3}`, "phase_id"},
+		{"get_release_logs", `{"project":"P","release_id":1,"task_id":3}`, "environment_id"},
 		{"get_release_logs", `{"project":"P","release_id":1,"log_url":5.5}`, "log_url"},
 		{"list_projects", `{"state_filter":{}}`, "state_filter"},
 	}
