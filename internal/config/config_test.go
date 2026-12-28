@@ -87,7 +87,7 @@ func TestNewHTTPClientBadCACert(t *testing.T) {
 func TestLoadRejectsBadNumbers(t *testing.T) {
 	t.Setenv("AZDO_SERVER_URL", "https://tfs.local/tfs")
 	t.Setenv("AZDO_PAT", "tok")
-	for _, key := range []string{"AZDO_TIMEOUT_SECS", "AZDO_LOG_MAX_BYTES", "AZDO_ZIP_MAX_BYTES", "AZDO_ZIP_MAX_ENTRIES"} {
+	for _, key := range []string{"AZDO_TIMEOUT_SECS", "AZDO_LOG_MAX_BYTES", "AZDO_JSON_MAX_BYTES", "AZDO_ZIP_MAX_BYTES", "AZDO_ZIP_MAX_ENTRIES"} {
 		for _, v := range []string{"-5", "0", "1.048576e+06", "abc"} {
 			t.Run(key+"="+v, func(t *testing.T) {
 				t.Setenv(key, v)

@@ -43,7 +43,7 @@ func newHarness(t *testing.T, ado http.HandlerFunc) (call func(tool, args string
 	RegisterAll(s, azdo.NewClient(&config.Config{
 		ServerURL: ts.URL, Collection: "C", PAT: "p", APIVersion: "6.0",
 		ReleaseCoreAPIVersion: "6.0", ReleaseLogAPIVersion: "6.0-preview.2",
-		LogMaxBytes: 1024, ZipMaxBytes: 1 << 20, ZipMaxEntries: 10,
+		LogMaxBytes: 1024, JSONMaxBytes: 1 << 20, ZipMaxBytes: 1 << 20, ZipMaxEntries: 10,
 	}, ts.Client()))
 
 	return func(tool, args string) (toolResult, []string) {

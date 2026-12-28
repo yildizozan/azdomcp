@@ -15,6 +15,9 @@ import (
 	"time"
 )
 
+// defaultJSONMaxBytes keeps one call within the Helm chart's 128Mi memory limit.
+const defaultJSONMaxBytes = 4 << 20
+
 // Config holds all runtime configuration for the Azure DevOps Server MCP server.
 type Config struct {
 	// ServerURL is the on-prem base URL including scheme/host/port and the
@@ -43,6 +46,8 @@ type Config struct {
 	Timeout time.Duration
 	// LogMaxBytes caps log *text* returned before truncation.
 	LogMaxBytes int
+	// JSONMaxBytes caps the JSON read from the server for one tool call.
+	JSONMaxBytes int
 	// ZipMaxBytes caps the release-logs ZIP download size.
 	ZipMaxBytes int64
 	// ZipMaxEntries caps the number of entries read from a release-logs ZIP.
@@ -85,6 +90,7 @@ func Load() (*Config, error) {
 	}{
 		{"AZDO_TIMEOUT_SECS", 60, &timeoutSecs},
 		{"AZDO_LOG_MAX_BYTES", 256 * 1024, &c.LogMaxBytes},
+		{"AZDO_JSON_MAX_BYTES", defaultJSONMaxBytes, &c.JSONMaxBytes},
 		{"AZDO_ZIP_MAX_BYTES", 25 * 1024 * 1024, &zipMaxBytes},
 		{"AZDO_ZIP_MAX_ENTRIES", 500, &c.ZipMaxEntries},
 	} {

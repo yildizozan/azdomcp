@@ -74,6 +74,7 @@ All configuration is via environment variables.
 | `AZDO_TLS_INSECURE` | Skip TLS verification — escape hatch only | `false` | No |
 | `AZDO_TIMEOUT_SECS` | Per-request HTTP timeout | `60` | No |
 | `AZDO_LOG_MAX_BYTES` | Max log **text** bytes before truncation | `262144` (256 KiB) | No |
+| `AZDO_JSON_MAX_BYTES` | Max JSON bytes read from the server per tool call; larger responses are an error | `4194304` (4 MiB) | No |
 | `AZDO_ZIP_MAX_BYTES` | Max release-logs ZIP download bytes | `26214400` (25 MiB) | No |
 | `AZDO_ZIP_MAX_ENTRIES` | Max entries listed from a release-logs ZIP | `500` | No |
 | `AZDO_TRANSPORT` | Transport: `stdio` or `http` (Streamable HTTP) | `stdio` | No |

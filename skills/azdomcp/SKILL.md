@@ -29,6 +29,8 @@ If the user names a pipeline but no project, call `list_projects`, then
   equals the limit, the list may be incomplete: raise `list_limit`, then split with the
   tool's own filters (`path` or `process_type` for build definitions). For "how many
   pipelines", report build and release definitions separately.
+- **A response over 4 MiB is an error** (`AZDO_JSON_MAX_BYTES`), not a partial list. Lower
+  `list_limit`, filter by `name` or `path`, or omit `include_all_properties`.
 - **Truncated logs (`is_truncated`) keep the start, and errors are usually at the end.** For
   builds, take `lineCount` from `get_build_logs` and request the last 300 lines with
   `start_line`/`end_line`. Release logs have no line range: report the truncation.

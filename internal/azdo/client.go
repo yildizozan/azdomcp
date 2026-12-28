@@ -28,6 +28,7 @@ type Client struct {
 	releaseLogAPIVersion  string // release logs (task + aggregate zip), e.g. 6.0-preview.2
 
 	logMaxBytes   int
+	jsonMaxBytes  int
 	zipMaxBytes   int64
 	zipMaxEntries int
 
@@ -44,6 +45,7 @@ func NewClient(cfg *config.Config, httpClient *http.Client) *Client {
 		releaseCoreAPIVersion: cfg.ReleaseCoreAPIVersion,
 		releaseLogAPIVersion:  cfg.ReleaseLogAPIVersion,
 		logMaxBytes:           cfg.LogMaxBytes,
+		jsonMaxBytes:          cfg.JSONMaxBytes,
 		zipMaxBytes:           cfg.ZipMaxBytes,
 		zipMaxEntries:         cfg.ZipMaxEntries,
 	}
@@ -132,7 +134,22 @@ func (c *Client) doJSON(ctx context.Context, rawURL, apiVersion string, out any)
 		return err
 	}
 	defer resp.Body.Close()
-	if err := json.NewDecoder(resp.Body).Decode(out); err != nil {
+	budget := c.jsonMaxBytes
+	return c.decodeJSON(resp.Body, &budget, out)
+}
+
+// decodeJSON decodes body into out if it fits in *budget bytes, and subtracts its
+// size from the budget. Paged lists share one budget across their pages.
+func (c *Client) decodeJSON(body io.Reader, budget *int, out any) error {
+	data, err := io.ReadAll(io.LimitReader(body, int64(*budget)+1))
+	if err != nil {
+		return fmt.Errorf("read response: %w", err)
+	}
+	if len(data) > *budget {
+		return fmt.Errorf("response exceeds AZDO_JSON_MAX_BYTES (%d bytes); lower list_limit, add a filter or omit include_all_properties", c.jsonMaxBytes)
+	}
+	*budget -= len(data)
+	if err := json.Unmarshal(data, out); err != nil {
 		return fmt.Errorf("decode response: %w", err)
 	}
 	return nil

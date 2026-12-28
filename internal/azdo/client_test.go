@@ -22,7 +22,7 @@ func TestRedirectToOtherOriginIsRefused(t *testing.T) {
 	}))
 	defer ado.Close()
 
-	c := NewClient(&config.Config{ServerURL: ado.URL, Collection: "C", PAT: "p"}, ado.Client())
+	c := NewClient(&config.Config{ServerURL: ado.URL, Collection: "C", PAT: "p", JSONMaxBytes: 1 << 20}, ado.Client())
 	_, err := c.GetBuild(context.Background(), "P", 1)
 	if err == nil || !strings.Contains(err.Error(), "redirect") {
 		t.Errorf("err = %v, want a redirect error", err)
@@ -45,7 +45,7 @@ func TestRedirectOnSameOriginIsFollowedButBounded(t *testing.T) {
 	}))
 	defer ado.Close()
 
-	c := NewClient(&config.Config{ServerURL: ado.URL, Collection: "C", PAT: "p"}, ado.Client())
+	c := NewClient(&config.Config{ServerURL: ado.URL, Collection: "C", PAT: "p", JSONMaxBytes: 1 << 20}, ado.Client())
 	if got, err := c.GetBuild(context.Background(), "P", 1); err != nil || string(got) != `{"id":1}` {
 		t.Errorf("got %s, %v; want the redirected body", got, err)
 	}

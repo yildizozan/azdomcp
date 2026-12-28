@@ -21,6 +21,7 @@ func newTestClient(ts *httptest.Server) *Client {
 		releaseCoreAPIVersion: "6.0",
 		releaseLogAPIVersion:  "6.0-preview.2",
 		logMaxBytes:           1024,
+		jsonMaxBytes:          1 << 20,
 		httpClient:            ts.Client(),
 	}
 }
@@ -107,5 +108,28 @@ func TestDoRequestShortensNonJSONError(t *testing.T) {
 	_, err := newTestClient(ts).GetBuild(context.Background(), "P", 1)
 	if err == nil || len(err.Error()) > 600 || !utf8.ValidString(err.Error()) || !strings.Contains(err.Error(), "401: <html>x") {
 		t.Fatalf("error (%d bytes) = %.80q, want a short valid UTF-8 excerpt", len(fmt.Sprint(err)), fmt.Sprint(err))
+	}
+}
+
+func TestResponseSizeCap(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("continuationToken") == "" {
+			w.Header().Set("x-ms-continuationtoken", "PAGE2")
+		}
+		_, _ = w.Write([]byte(`{"count":1,"value":[{"pad":"` + strings.Repeat("x", 600) + `"}]}`))
+	}))
+	defer ts.Close()
+	c := newTestClient(ts)
+	c.jsonMaxBytes = 1000
+
+	// Each page fits, both together do not: fail rather than return part of the list.
+	items, err := c.ListProjects(context.Background(), "", 100)
+	if err == nil || !strings.Contains(err.Error(), "AZDO_JSON_MAX_BYTES") || items != nil {
+		t.Errorf("list: %d items, err = %v; want a size error", len(items), err)
+	}
+
+	c.jsonMaxBytes = 100
+	if _, err := c.GetBuild(context.Background(), "P", 1); err == nil || !strings.Contains(err.Error(), "AZDO_JSON_MAX_BYTES") {
+		t.Errorf("single object: err = %v, want a size error", err)
 	}
 }

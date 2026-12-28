@@ -2,8 +2,6 @@ package azdo
 
 import (
 	"context"
-	"encoding/json"
-	"fmt"
 	"strconv"
 )
 
@@ -13,6 +11,7 @@ import (
 func getAllPaged[T any](ctx context.Context, c *Client, rawURL, apiVersion string, limit int) ([]T, error) {
 	var out []T
 	cont := ""
+	budget := c.jsonMaxBytes
 	for {
 		u := rawURL
 		if cont != "" {
@@ -27,11 +26,11 @@ func getAllPaged[T any](ctx context.Context, c *Client, rawURL, apiVersion strin
 			return nil, err
 		}
 		var env listEnvelope[T]
-		derr := json.NewDecoder(resp.Body).Decode(&env)
+		derr := c.decodeJSON(resp.Body, &budget, &env)
 		cont = resp.Header.Get("x-ms-continuationtoken")
 		resp.Body.Close()
 		if derr != nil {
-			return nil, fmt.Errorf("decode list: %w", derr)
+			return nil, derr
 		}
 
 		out = append(out, env.Value...)
