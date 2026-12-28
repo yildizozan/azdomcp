@@ -104,13 +104,22 @@ func (r *argReader) fail(format string, key string) {
 
 // listResult wraps a forwarded list of objects as {count, <itemsKey>: [...]}.
 func listResult(itemsKey string, items []json.RawMessage) (*mcp.CallToolResult, error) {
+	return jsonResult(listPayload(itemsKey, items))
+}
+
+// pagedResult is listResult for a limited list. has_more reports that the list
+// may be incomplete, so count is not necessarily the total.
+func pagedResult(itemsKey string, items []json.RawMessage, more bool) (*mcp.CallToolResult, error) {
+	payload := listPayload(itemsKey, items)
+	payload["has_more"] = more
+	return jsonResult(payload)
+}
+
+func listPayload(itemsKey string, items []json.RawMessage) map[string]any {
 	if items == nil {
 		items = []json.RawMessage{}
 	}
-	return jsonResult(map[string]any{
-		"count":  len(items),
-		itemsKey: items,
-	})
+	return map[string]any{"count": len(items), itemsKey: items}
 }
 
 // errResult formats a domain error as an MCP error result (returned with a nil Go

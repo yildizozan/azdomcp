@@ -51,7 +51,7 @@ func TestGetAllPagedFollowsContinuationToken(t *testing.T) {
 	defer ts.Close()
 
 	c := newTestClient(ts)
-	items, err := c.ListProjects(context.Background(), "", 100)
+	items, _, err := c.ListProjects(context.Background(), "", 100)
 	if err != nil {
 		t.Fatalf("ListProjects: %v", err)
 	}
@@ -71,7 +71,7 @@ func TestGetAllPagedRespectsLimit(t *testing.T) {
 	defer ts.Close()
 
 	c := newTestClient(ts)
-	items, err := c.ListProjects(context.Background(), "", 2)
+	items, _, err := c.ListProjects(context.Background(), "", 2)
 	if err != nil {
 		t.Fatalf("ListProjects: %v", err)
 	}
@@ -123,7 +123,7 @@ func TestResponseSizeCap(t *testing.T) {
 	c.jsonMaxBytes = 1000
 
 	// Each page fits, both together do not: fail rather than return part of the list.
-	items, err := c.ListProjects(context.Background(), "", 100)
+	items, _, err := c.ListProjects(context.Background(), "", 100)
 	if err == nil || !strings.Contains(err.Error(), "AZDO_JSON_MAX_BYTES") || items != nil {
 		t.Errorf("list: %d items, err = %v; want a size error", len(items), err)
 	}

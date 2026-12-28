@@ -129,3 +129,34 @@ func TestPayloadIsSentOnce(t *testing.T) {
 		}
 	}
 }
+
+// has_more tells the model that a count is not the total.
+func TestListsReportWhetherMoreMayExist(t *testing.T) {
+	call := newHarness(t, func(w http.ResponseWriter, r *http.Request) {
+		if strings.Contains(r.URL.Path, "/release/releases") {
+			w.Header().Set("x-ms-continuationtoken", "next")
+		}
+		w.Write([]byte(`{"count":2,"value":[{"id":1},{"id":2}]}`))
+	})
+	cases := []struct {
+		tool, args string
+		want       bool
+	}{
+		{"list_projects", `{"list_limit":10}`, false},
+		{"list_projects", `{"list_limit":2}`, true},               // full: the server may hold more
+		{"list_projects", `{"list_limit":1}`, true},               // trimmed
+		{"list_releases", `{"project":"P","list_limit":2}`, true}, // continuation token
+		{"list_builds", `{"project":"P"}`, false},
+		{"list_build_definitions", `{"project":"P"}`, false},
+		{"list_release_definitions", `{"project":"P"}`, false},
+	}
+	for _, tc := range cases {
+		res, _ := call(tc.tool, tc.args)
+		var got struct {
+			HasMore *bool `json:"has_more"`
+		}
+		if err := json.Unmarshal([]byte(res.text()), &got); err != nil || got.HasMore == nil || *got.HasMore != tc.want {
+			t.Errorf("%s %s: text=%s, want has_more=%v", tc.tool, tc.args, res.text(), tc.want)
+		}
+	}
+}

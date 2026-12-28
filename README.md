@@ -125,6 +125,9 @@ verification entirely and is a last resort (a warning is printed to stderr).
 | `get_release` | One release with `$expand=tasks`: environments → phases → tasks (ids + `logUrl`) |
 | `get_release_logs` | One task's text (via ids or `log_url`), or a bounded manifest of the aggregate ZIP |
 
+The `list_*` tools return `count` and `has_more`; when `has_more` is true the list may be
+incomplete, so raise `list_limit` or narrow the filters.
+
 Typical flows:
 - **Build logs:** `get_build_logs` → `get_build_log` (or `get_build_timeline` to find a stage's `log.id`).
 - **Release logs:** `get_release` (read each task's integer ids and `logUrl`) → `get_release_logs`

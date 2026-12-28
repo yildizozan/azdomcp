@@ -8,7 +8,9 @@ import (
 // getAllPaged fetches a list endpoint, following the x-ms-continuationtoken
 // response header (cursor pagination — more reliable on-prem than $skip/$top),
 // and stops once `limit` items are collected. limit <= 0 means "first page only".
-func getAllPaged[T any](ctx context.Context, c *Client, rawURL, apiVersion string, limit int) ([]T, error) {
+// The bool reports that the list may be incomplete: the server offered another
+// page, or the limit was reached (the server does not always say).
+func getAllPaged[T any](ctx context.Context, c *Client, rawURL, apiVersion string, limit int) ([]T, bool, error) {
 	var out []T
 	cont := ""
 	budget := c.jsonMaxBytes
@@ -23,14 +25,14 @@ func getAllPaged[T any](ctx context.Context, c *Client, rawURL, apiVersion strin
 
 		resp, err := c.doRequest(ctx, u, apiVersion, "application/json")
 		if err != nil {
-			return nil, err
+			return nil, false, err
 		}
 		var env listEnvelope[T]
 		derr := c.decodeJSON(resp.Body, &budget, &env)
 		cont = resp.Header.Get("x-ms-continuationtoken")
 		resp.Body.Close()
 		if derr != nil {
-			return nil, derr
+			return nil, false, derr
 		}
 
 		out = append(out, env.Value...)
@@ -38,10 +40,11 @@ func getAllPaged[T any](ctx context.Context, c *Client, rawURL, apiVersion strin
 			break
 		}
 	}
+	more := cont != "" || (limit > 0 && len(out) >= limit)
 	if limit > 0 && len(out) > limit {
 		out = out[:limit]
 	}
-	return out, nil
+	return out, more, nil
 }
 
 // pageSize clamps a requested limit to the ADO per-page maximum.

@@ -7,7 +7,7 @@ import (
 )
 
 // ListBuildDefinitions lists build/YAML pipeline definitions in a project.
-func (c *Client) ListBuildDefinitions(ctx context.Context, project, name, path, processType string, includeAllProperties bool, limit int) (rawItems, error) {
+func (c *Client) ListBuildDefinitions(ctx context.Context, project, name, path, processType string, includeAllProperties bool, limit int) (rawItems, bool, error) {
 	u := c.projectURL(project, "build/definitions")
 	u = addQuery(u, "name", name)
 	u = addQuery(u, "path", path)
@@ -27,7 +27,7 @@ func (c *Client) GetBuildDefinition(ctx context.Context, project string, definit
 
 // ListBuilds lists build runs in a project with optional filters. definitionIDs
 // is a comma-separated list of definition IDs.
-func (c *Client) ListBuilds(ctx context.Context, project, definitionIDs, statusFilter, resultFilter, branchName string, limit int) (rawItems, error) {
+func (c *Client) ListBuilds(ctx context.Context, project, definitionIDs, statusFilter, resultFilter, branchName string, limit int) (rawItems, bool, error) {
 	u := c.projectURL(project, "build/builds")
 	u = addQuery(u, "definitions", definitionIDs)
 	u = addQuery(u, "statusFilter", statusFilter)

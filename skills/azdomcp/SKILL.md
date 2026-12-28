@@ -25,8 +25,8 @@ If the user names a pipeline but no project, call `list_projects`, then
 
 ## Behavior that is easy to miss
 
-- **Lists are capped silently.** The default is 100 and the maximum is 1000. If `count`
-  equals the limit, the list may be incomplete: raise `list_limit`, then split with the
+- **Lists are capped.** The default is 100 and the maximum is 1000. If `has_more` is
+  true, the list may be incomplete: raise `list_limit`, then split with the
   tool's own filters (`path` or `process_type` for build definitions). For "how many
   pipelines", report build and release definitions separately.
 - **A response over 4 MiB is an error** (`AZDO_JSON_MAX_BYTES`), not a partial list. Lower

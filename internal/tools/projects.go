@@ -24,10 +24,10 @@ func registerProjects(s *server.MCPServer, c *azdo.Client) {
 		if args.err != nil {
 			return errResult("%v", args.err), nil
 		}
-		items, err := c.ListProjects(ctx, state, limitOf(req))
+		items, more, err := c.ListProjects(ctx, state, limitOf(req))
 		if err != nil {
 			return errResult("list_projects: %v", err), nil
 		}
-		return listResult("projects", items)
+		return pagedResult("projects", items, more)
 	})
 }

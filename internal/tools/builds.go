@@ -30,12 +30,12 @@ func registerBuilds(s *server.MCPServer, c *azdo.Client) {
 		if args.err != nil {
 			return errResult("%v", args.err), nil
 		}
-		items, err := c.ListBuildDefinitions(ctx, project, name, path, processType,
+		items, more, err := c.ListBuildDefinitions(ctx, project, name, path, processType,
 			req.GetBool("include_all_properties", false), limitOf(req))
 		if err != nil {
 			return errResult("list_build_definitions(project=%q): %v", project, err), nil
 		}
-		return listResult("definitions", items)
+		return pagedResult("definitions", items, more)
 	})
 
 	// get_build_definition
@@ -87,11 +87,11 @@ func registerBuilds(s *server.MCPServer, c *azdo.Client) {
 		if args.err != nil {
 			return errResult("%v", args.err), nil
 		}
-		items, err := c.ListBuilds(ctx, project, definitionIDs, status, result, branch, limitOf(req))
+		items, more, err := c.ListBuilds(ctx, project, definitionIDs, status, result, branch, limitOf(req))
 		if err != nil {
 			return errResult("list_builds(project=%q): %v", project, err), nil
 		}
-		return listResult("builds", items)
+		return pagedResult("builds", items, more)
 	})
 
 	// get_build

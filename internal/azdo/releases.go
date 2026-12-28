@@ -10,7 +10,7 @@ import (
 )
 
 // ListReleaseDefinitions lists classic Release Management definitions in a project.
-func (c *Client) ListReleaseDefinitions(ctx context.Context, project, searchText string, limit int) (rawItems, error) {
+func (c *Client) ListReleaseDefinitions(ctx context.Context, project, searchText string, limit int) (rawItems, bool, error) {
 	u := c.projectURL(project, "release/definitions")
 	u = addQuery(u, "searchText", searchText)
 	return getAllPaged[json.RawMessage](ctx, c, u, c.releaseCoreAPIVersion, limit)
@@ -25,7 +25,7 @@ func (c *Client) GetReleaseDefinition(ctx context.Context, project string, defin
 }
 
 // ListReleases lists releases in a project, optionally filtered by definition/status.
-func (c *Client) ListReleases(ctx context.Context, project string, definitionID int, statusFilter string, limit int) (rawItems, error) {
+func (c *Client) ListReleases(ctx context.Context, project string, definitionID int, statusFilter string, limit int) (rawItems, bool, error) {
 	u := c.projectURL(project, "release/releases")
 	if definitionID > 0 {
 		u = addQuery(u, "definitionId", fmt.Sprintf("%d", definitionID))

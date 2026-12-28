@@ -27,11 +27,11 @@ func registerReleases(s *server.MCPServer, c *azdo.Client) {
 		if args.err != nil {
 			return errResult("%v", args.err), nil
 		}
-		items, err := c.ListReleaseDefinitions(ctx, project, searchText, limitOf(req))
+		items, more, err := c.ListReleaseDefinitions(ctx, project, searchText, limitOf(req))
 		if err != nil {
 			return errResult("list_release_definitions(project=%q): %v", project, err), nil
 		}
-		return listResult("definitions", items)
+		return pagedResult("definitions", items, more)
 	})
 
 	// get_release_definition
@@ -86,11 +86,11 @@ func registerReleases(s *server.MCPServer, c *azdo.Client) {
 		if args.err != nil {
 			return errResult("%v", args.err), nil
 		}
-		items, err := c.ListReleases(ctx, project, defID, status, limitOf(req))
+		items, more, err := c.ListReleases(ctx, project, defID, status, limitOf(req))
 		if err != nil {
 			return errResult("list_releases(project=%q): %v", project, err), nil
 		}
-		return listResult("releases", items)
+		return pagedResult("releases", items, more)
 	})
 
 	// get_release
