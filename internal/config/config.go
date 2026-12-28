@@ -71,15 +71,31 @@ func Load() (*Config, error) {
 		ReleaseLogAPIVersion:  getenv("AZDO_RELEASE_LOG_API_VERSION", "6.0-preview.2"),
 		CACertPath:            os.Getenv("AZDO_CA_CERT"),
 		TLSInsecure:           getbool("AZDO_TLS_INSECURE", false),
-		Timeout:               time.Duration(getint("AZDO_TIMEOUT_SECS", 60)) * time.Second,
-		LogMaxBytes:           getint("AZDO_LOG_MAX_BYTES", 256*1024),
-		ZipMaxBytes:           int64(getint("AZDO_ZIP_MAX_BYTES", 25*1024*1024)),
-		ZipMaxEntries:         getint("AZDO_ZIP_MAX_ENTRIES", 500),
 		Transport:             strings.ToLower(getenv("AZDO_TRANSPORT", "stdio")),
 		HTTPAddr:              getenv("AZDO_HTTP_ADDR", ":8080"),
 		HTTPPath:              getenv("AZDO_HTTP_PATH", "/mcp"),
 		HTTPStateless:         getbool("AZDO_HTTP_STATELESS", false),
 	}
+
+	var timeoutSecs, zipMaxBytes int
+	for _, n := range []struct {
+		key string
+		def int
+		dst *int
+	}{
+		{"AZDO_TIMEOUT_SECS", 60, &timeoutSecs},
+		{"AZDO_LOG_MAX_BYTES", 256 * 1024, &c.LogMaxBytes},
+		{"AZDO_ZIP_MAX_BYTES", 25 * 1024 * 1024, &zipMaxBytes},
+		{"AZDO_ZIP_MAX_ENTRIES", 500, &c.ZipMaxEntries},
+	} {
+		v, err := getPositiveInt(n.key, n.def)
+		if err != nil {
+			return nil, err
+		}
+		*n.dst = v
+	}
+	c.Timeout = time.Duration(timeoutSecs) * time.Second
+	c.ZipMaxBytes = int64(zipMaxBytes)
 
 	if c.ServerURL == "" {
 		return nil, fmt.Errorf("AZDO_SERVER_URL is required (e.g. https://tfs.company.com:8080/tfs)")
@@ -132,13 +148,18 @@ func getenv(key, def string) string {
 	return def
 }
 
-func getint(key string, def int) int {
-	if v := os.Getenv(key); v != "" {
-		if n, err := strconv.Atoi(strings.TrimSpace(v)); err == nil {
-			return n
-		}
+// getPositiveInt reads an integer setting. A set but unusable value is an error,
+// so a typo cannot silently fall back to the default.
+func getPositiveInt(key string, def int) (int, error) {
+	v := os.Getenv(key)
+	if v == "" {
+		return def, nil
 	}
-	return def
+	n, err := strconv.Atoi(strings.TrimSpace(v))
+	if err != nil || n <= 0 {
+		return 0, fmt.Errorf("%s must be a positive integer, got %q", key, v)
+	}
+	return n, nil
 }
 
 func getbool(key string, def bool) bool {
