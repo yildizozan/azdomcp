@@ -1,0 +1,115 @@
+package tools
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/mark3labs/mcp-go/server"
+
+	"azdomcp/internal/azdo"
+	"azdomcp/internal/config"
+)
+
+type toolResult struct {
+	Content []struct {
+		Text string `json:"text"`
+	} `json:"content"`
+	StructuredContent any  `json:"structuredContent"`
+	IsError           bool `json:"isError"`
+}
+
+func (r toolResult) text() string {
+	if len(r.Content) == 0 {
+		return ""
+	}
+	return r.Content[0].Text
+}
+
+// newHarness registers the real tools against a fake Azure DevOps server. call
+// runs one tool and also returns the URLs the fake server received for it.
+func newHarness(t *testing.T, ado http.HandlerFunc) (call func(tool, args string) (toolResult, []string)) {
+	t.Helper()
+	var seen []string
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		seen = append(seen, r.URL.String())
+		ado(w, r)
+	}))
+	t.Cleanup(ts.Close)
+	s := server.NewMCPServer("test", "0")
+	RegisterAll(s, azdo.NewClient(&config.Config{
+		ServerURL: ts.URL, Collection: "C", PAT: "p", APIVersion: "6.0",
+		ReleaseCoreAPIVersion: "6.0", ReleaseLogAPIVersion: "6.0-preview.2",
+		LogMaxBytes: 1024, ZipMaxBytes: 1 << 20, ZipMaxEntries: 10,
+	}, ts.Client()))
+
+	return func(tool, args string) (toolResult, []string) {
+		t.Helper()
+		seen = nil
+		msg := s.HandleMessage(context.Background(), json.RawMessage(
+			`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"`+tool+`","arguments":`+args+`}}`))
+		b, err := json.Marshal(msg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var resp struct {
+			Result toolResult `json:"result"`
+		}
+		if err := json.Unmarshal(b, &resp); err != nil {
+			t.Fatal(err)
+		}
+		return resp.Result, seen
+	}
+}
+
+func emptyList(w http.ResponseWriter, _ *http.Request) {
+	w.Write([]byte(`{"count":0,"value":[]}`))
+}
+
+// An argument the handler cannot use must be an error: dropping it silently
+// returns unfiltered results that look like the filtered ones.
+func TestUnusableArgumentsAreErrors(t *testing.T) {
+	call := newHarness(t, emptyList)
+	cases := []struct{ tool, args, name string }{
+		{"list_releases", `{"project":"P","definition_id":"abc"}`, "definition_id"},
+		{"list_releases", `{"project":"P","definition_id":-1}`, "definition_id"},
+		{"list_releases", `{"project":"P","definition_id":1.5}`, "definition_id"},
+		{"list_releases", `{"project":"P","status_filter":["Active"]}`, "status_filter"},
+		{"list_builds", `{"project":"P","definition_ids":[1,2]}`, "definition_ids"},
+		{"list_builds", `{"project":"P","definition_ids":true}`, "definition_ids"},
+		{"list_builds", `{"project":""}`, "project"},
+		{"get_build", `{"project":" ","build_id":1}`, "project"},
+		{"get_build_log", `{"project":"P","build_id":1,"log_id":1,"start_line":-300}`, "start_line"},
+		{"get_release_logs", `{"project":"P","release_id":1,"task_id":"x"}`, "task_id"},
+		{"get_release_logs", `{"project":"P","release_id":1,"log_url":5.5}`, "log_url"},
+		{"list_projects", `{"state_filter":{}}`, "state_filter"},
+	}
+	for _, tc := range cases {
+		res, seen := call(tc.tool, tc.args)
+		if !res.IsError || !strings.Contains(res.text(), tc.name) {
+			t.Errorf("%s %s: isError=%v text=%.100q, want an error naming %s", tc.tool, tc.args, res.IsError, res.text(), tc.name)
+		}
+		if len(seen) != 0 {
+			t.Errorf("%s %s: sent %v", tc.tool, tc.args, seen)
+		}
+	}
+}
+
+func TestUsableArgumentsReachTheServer(t *testing.T) {
+	call := newHarness(t, emptyList)
+	cases := []struct{ tool, args, want string }{
+		{"list_builds", `{"project":"P","definition_ids":12}`, "definitions=12&"},
+		{"list_builds", `{"project":"P","definition_ids":"12,13"}`, "definitions=12%2C13"},
+		{"list_releases", `{"project":"P","definition_id":"12"}`, "definitionId=12"},
+		{"list_releases", `{"project":"P","definition_id":null,"status_filter":""}`, "queryOrder=descending"},
+	}
+	for _, tc := range cases {
+		res, seen := call(tc.tool, tc.args)
+		if res.IsError || len(seen) != 1 || !strings.Contains(seen[0], tc.want) {
+			t.Errorf("%s %s: isError=%v sent=%v, want %s", tc.tool, tc.args, res.IsError, seen, tc.want)
+		}
+	}
+}

@@ -5,7 +5,11 @@ package tools
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"math"
+	"strconv"
+	"strings"
 
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
@@ -30,6 +34,71 @@ func limitOf(req mcp.CallToolRequest) int {
 		return 1000
 	default:
 		return n
+	}
+}
+
+// requireProject reads the project argument, which must not be blank: it becomes
+// a URL path segment.
+func requireProject(req mcp.CallToolRequest) (string, error) {
+	project, err := req.RequireString("project")
+	if err != nil || strings.TrimSpace(project) == "" {
+		return "", errors.New("project is required")
+	}
+	return project, nil
+}
+
+// argReader reads optional arguments. A missing, null or "" argument is the zero
+// value. Any other unusable value is remembered in err, so that a filter is
+// never dropped without saying so.
+type argReader struct {
+	args map[string]any
+	err  error
+}
+
+func readArgs(req mcp.CallToolRequest) *argReader {
+	return &argReader{args: req.GetArguments()}
+}
+
+// str also accepts a whole number, e.g. definition_ids: 12.
+func (r *argReader) str(key string) string {
+	switch v := r.args[key].(type) {
+	case nil:
+		return ""
+	case string:
+		return v
+	case float64:
+		if v == math.Trunc(v) {
+			return strconv.FormatFloat(v, 'f', -1, 64)
+		}
+	}
+	r.fail("%s must be a string", key)
+	return ""
+}
+
+// num reads an optional non-negative integer; 0 means not set.
+func (r *argReader) num(key string) int {
+	switch v := r.args[key].(type) {
+	case nil:
+		return 0
+	case float64:
+		if v >= 0 && v == math.Trunc(v) && v <= math.MaxInt32 {
+			return int(v)
+		}
+	case string:
+		if v == "" {
+			return 0
+		}
+		if n, err := strconv.Atoi(v); err == nil && n >= 0 {
+			return n
+		}
+	}
+	r.fail("%s must be a positive integer", key)
+	return 0
+}
+
+func (r *argReader) fail(format string, key string) {
+	if r.err == nil {
+		r.err = fmt.Errorf(format, key)
 	}
 }
 

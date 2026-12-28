@@ -18,11 +18,16 @@ func registerReleases(s *server.MCPServer, c *azdo.Client) {
 		mcp.WithInteger("list_limit", mcp.Description("Max results (default 100, max 1000).")),
 	)
 	s.AddTool(listDefs, func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		project, err := req.RequireString("project")
+		project, err := requireProject(req)
 		if err != nil {
-			return errResult("project is required"), nil
+			return errResult("%v", err), nil
 		}
-		items, err := c.ListReleaseDefinitions(ctx, project, req.GetString("search_text", ""), limitOf(req))
+		args := readArgs(req)
+		searchText := args.str("search_text")
+		if args.err != nil {
+			return errResult("%v", args.err), nil
+		}
+		items, err := c.ListReleaseDefinitions(ctx, project, searchText, limitOf(req))
 		if err != nil {
 			return errResult("list_release_definitions(project=%q): %v", project, err), nil
 		}
@@ -40,15 +45,20 @@ func registerReleases(s *server.MCPServer, c *azdo.Client) {
 		),
 	)
 	s.AddTool(getDef, func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		project, err := req.RequireString("project")
+		project, err := requireProject(req)
 		if err != nil {
-			return errResult("project is required"), nil
+			return errResult("%v", err), nil
 		}
 		defID, err := req.RequireInt("definition_id")
 		if err != nil {
 			return errResult("definition_id is required and must be an integer"), nil
 		}
-		def, err := c.GetReleaseDefinition(ctx, project, defID, req.GetString("expand", ""))
+		args := readArgs(req)
+		expand := args.str("expand")
+		if args.err != nil {
+			return errResult("%v", args.err), nil
+		}
+		def, err := c.GetReleaseDefinition(ctx, project, defID, expand)
 		if err != nil {
 			return errResult("get_release_definition(project=%q, definition_id=%d): %v", project, defID, err), nil
 		}
@@ -67,11 +77,16 @@ func registerReleases(s *server.MCPServer, c *azdo.Client) {
 		mcp.WithInteger("list_limit", mcp.Description("Max results (default 100, max 1000).")),
 	)
 	s.AddTool(listReleases, func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		project, err := req.RequireString("project")
+		project, err := requireProject(req)
 		if err != nil {
-			return errResult("project is required"), nil
+			return errResult("%v", err), nil
 		}
-		items, err := c.ListReleases(ctx, project, req.GetInt("definition_id", 0), req.GetString("status_filter", ""), limitOf(req))
+		args := readArgs(req)
+		defID, status := args.num("definition_id"), args.str("status_filter")
+		if args.err != nil {
+			return errResult("%v", args.err), nil
+		}
+		items, err := c.ListReleases(ctx, project, defID, status, limitOf(req))
 		if err != nil {
 			return errResult("list_releases(project=%q): %v", project, err), nil
 		}
@@ -85,9 +100,9 @@ func registerReleases(s *server.MCPServer, c *azdo.Client) {
 		mcp.WithInteger("release_id", mcp.Required(), mcp.Description("Release ID.")),
 	)
 	s.AddTool(getRelease, func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		project, err := req.RequireString("project")
+		project, err := requireProject(req)
 		if err != nil {
-			return errResult("project is required"), nil
+			return errResult("%v", err), nil
 		}
 		releaseID, err := req.RequireInt("release_id")
 		if err != nil {
@@ -111,18 +126,20 @@ func registerReleases(s *server.MCPServer, c *azdo.Client) {
 		mcp.WithString("log_url", mcp.Description("Server-returned ReleaseTask.logUrl of this release (preferred; from get_release).")),
 	)
 	s.AddTool(getLogs, func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		project, err := req.RequireString("project")
+		project, err := requireProject(req)
 		if err != nil {
-			return errResult("project is required"), nil
+			return errResult("%v", err), nil
 		}
 		releaseID, err := req.RequireInt("release_id")
 		if err != nil {
 			return errResult("release_id is required and must be an integer"), nil
 		}
-		logURL := req.GetString("log_url", "")
-		env := req.GetInt("environment_id", 0)
-		phase := req.GetInt("phase_id", 0)
-		task := req.GetInt("task_id", 0)
+		args := readArgs(req)
+		logURL := args.str("log_url")
+		env, phase, task := args.num("environment_id"), args.num("phase_id"), args.num("task_id")
+		if args.err != nil {
+			return errResult("%v", args.err), nil
+		}
 
 		if logURL != "" || (env > 0 && phase > 0 && task > 0) {
 			content, truncated, err := c.GetReleaseTaskLog(ctx, project, releaseID, env, phase, task, logURL)

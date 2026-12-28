@@ -21,14 +21,17 @@ func registerBuilds(s *server.MCPServer, c *azdo.Client) {
 		mcp.WithInteger("list_limit", mcp.Description("Max results (default 100, max 1000).")),
 	)
 	s.AddTool(listDefs, func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		project, err := req.RequireString("project")
+		project, err := requireProject(req)
 		if err != nil {
-			return errResult("project is required"), nil
+			return errResult("%v", err), nil
 		}
-		items, err := c.ListBuildDefinitions(ctx, project,
-			req.GetString("name", ""), req.GetString("path", ""),
-			req.GetString("process_type", ""), req.GetBool("include_all_properties", false),
-			limitOf(req))
+		args := readArgs(req)
+		name, path, processType := args.str("name"), args.str("path"), args.str("process_type")
+		if args.err != nil {
+			return errResult("%v", args.err), nil
+		}
+		items, err := c.ListBuildDefinitions(ctx, project, name, path, processType,
+			req.GetBool("include_all_properties", false), limitOf(req))
 		if err != nil {
 			return errResult("list_build_definitions(project=%q): %v", project, err), nil
 		}
@@ -42,9 +45,9 @@ func registerBuilds(s *server.MCPServer, c *azdo.Client) {
 		mcp.WithInteger("definition_id", mcp.Required(), mcp.Description("Build definition ID.")),
 	)
 	s.AddTool(getDef, func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		project, err := req.RequireString("project")
+		project, err := requireProject(req)
 		if err != nil {
-			return errResult("project is required"), nil
+			return errResult("%v", err), nil
 		}
 		defID, err := req.RequireInt("definition_id")
 		if err != nil {
@@ -74,14 +77,17 @@ func registerBuilds(s *server.MCPServer, c *azdo.Client) {
 		mcp.WithInteger("list_limit", mcp.Description("Max results (default 100, max 1000).")),
 	)
 	s.AddTool(listBuilds, func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		project, err := req.RequireString("project")
+		project, err := requireProject(req)
 		if err != nil {
-			return errResult("project is required"), nil
+			return errResult("%v", err), nil
 		}
-		items, err := c.ListBuilds(ctx, project,
-			req.GetString("definition_ids", ""), req.GetString("status_filter", ""),
-			req.GetString("result_filter", ""), req.GetString("branch_name", ""),
-			limitOf(req))
+		args := readArgs(req)
+		definitionIDs, status := args.str("definition_ids"), args.str("status_filter")
+		result, branch := args.str("result_filter"), args.str("branch_name")
+		if args.err != nil {
+			return errResult("%v", args.err), nil
+		}
+		items, err := c.ListBuilds(ctx, project, definitionIDs, status, result, branch, limitOf(req))
 		if err != nil {
 			return errResult("list_builds(project=%q): %v", project, err), nil
 		}
@@ -95,9 +101,9 @@ func registerBuilds(s *server.MCPServer, c *azdo.Client) {
 		mcp.WithInteger("build_id", mcp.Required(), mcp.Description("Numeric build run ID.")),
 	)
 	s.AddTool(getBuild, func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		project, err := req.RequireString("project")
+		project, err := requireProject(req)
 		if err != nil {
-			return errResult("project is required"), nil
+			return errResult("%v", err), nil
 		}
 		buildID, err := req.RequireInt("build_id")
 		if err != nil {
@@ -117,9 +123,9 @@ func registerBuilds(s *server.MCPServer, c *azdo.Client) {
 		mcp.WithInteger("build_id", mcp.Required(), mcp.Description("Numeric build run ID.")),
 	)
 	s.AddTool(getTimeline, func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		project, err := req.RequireString("project")
+		project, err := requireProject(req)
 		if err != nil {
-			return errResult("project is required"), nil
+			return errResult("%v", err), nil
 		}
 		buildID, err := req.RequireInt("build_id")
 		if err != nil {
@@ -139,9 +145,9 @@ func registerBuilds(s *server.MCPServer, c *azdo.Client) {
 		mcp.WithInteger("build_id", mcp.Required(), mcp.Description("Numeric build run ID.")),
 	)
 	s.AddTool(getLogs, func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		project, err := req.RequireString("project")
+		project, err := requireProject(req)
 		if err != nil {
-			return errResult("project is required"), nil
+			return errResult("%v", err), nil
 		}
 		buildID, err := req.RequireInt("build_id")
 		if err != nil {
@@ -164,9 +170,9 @@ func registerBuilds(s *server.MCPServer, c *azdo.Client) {
 		mcp.WithInteger("end_line", mcp.Description("Inclusive last line (server-side).")),
 	)
 	s.AddTool(getLog, func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		project, err := req.RequireString("project")
+		project, err := requireProject(req)
 		if err != nil {
-			return errResult("project is required"), nil
+			return errResult("%v", err), nil
 		}
 		buildID, err := req.RequireInt("build_id")
 		if err != nil {
@@ -176,8 +182,12 @@ func registerBuilds(s *server.MCPServer, c *azdo.Client) {
 		if err != nil {
 			return errResult("log_id is required and must be an integer"), nil
 		}
-		content, truncated, err := c.GetBuildLog(ctx, project, buildID, logID,
-			req.GetInt("start_line", 0), req.GetInt("end_line", 0))
+		args := readArgs(req)
+		startLine, endLine := args.num("start_line"), args.num("end_line")
+		if args.err != nil {
+			return errResult("%v", args.err), nil
+		}
+		content, truncated, err := c.GetBuildLog(ctx, project, buildID, logID, startLine, endLine)
 		if err != nil {
 			return errResult("get_build_log(project=%q, build_id=%d, log_id=%d): %v", project, buildID, logID, err), nil
 		}

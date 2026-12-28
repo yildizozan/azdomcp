@@ -19,7 +19,12 @@ func registerProjects(s *server.MCPServer, c *azdo.Client) {
 		mcp.WithInteger("list_limit", mcp.Description("Max results (default 100, max 1000).")),
 	)
 	s.AddTool(listProjects, func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		items, err := c.ListProjects(ctx, req.GetString("state_filter", ""), limitOf(req))
+		args := readArgs(req)
+		state := args.str("state_filter")
+		if args.err != nil {
+			return errResult("%v", args.err), nil
+		}
+		items, err := c.ListProjects(ctx, state, limitOf(req))
 		if err != nil {
 			return errResult("list_projects: %v", err), nil
 		}
