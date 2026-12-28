@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -35,7 +36,7 @@ type Client struct {
 
 // NewClient builds a Client from validated config and a prepared http.Client.
 func NewClient(cfg *config.Config, httpClient *http.Client) *Client {
-	return &Client{
+	c := &Client{
 		baseURL:               cfg.ServerURL,
 		collection:            cfg.Collection,
 		pat:                   cfg.PAT,
@@ -45,8 +46,35 @@ func NewClient(cfg *config.Config, httpClient *http.Client) *Client {
 		logMaxBytes:           cfg.LogMaxBytes,
 		zipMaxBytes:           cfg.ZipMaxBytes,
 		zipMaxEntries:         cfg.ZipMaxEntries,
-		httpClient:            httpClient,
 	}
+	// Copy, so the caller's client keeps its own redirect policy.
+	hc := *httpClient
+	hc.CheckRedirect = c.checkRedirect
+	c.httpClient = &hc
+	return c
+}
+
+// checkRedirect keeps the PAT on the configured server. net/http would forward
+// Authorization to the same hostname on any port, or from https down to http.
+func (c *Client) checkRedirect(req *http.Request, via []*http.Request) error {
+	if len(via) >= 10 {
+		return errors.New("stopped after 10 redirects")
+	}
+	err := c.checkSameOrigin(req.URL.String())
+	if err == nil || c.isHTTPSUpgrade(req.URL) {
+		return nil
+	}
+	return fmt.Errorf("redirect refused: %w; set AZDO_SERVER_URL to the server's final address", err)
+}
+
+// isHTTPSUpgrade reports whether u is the https default port of an http default-port base.
+func (c *Client) isHTTPSUpgrade(u *url.URL) bool {
+	base, err := url.Parse(c.baseURL)
+	if err != nil {
+		return false
+	}
+	return origin(base) == "http://"+strings.ToLower(base.Hostname())+":80" &&
+		origin(u) == "https://"+strings.ToLower(base.Hostname())+":443"
 }
 
 // authHeader returns the PAT Basic auth header value (empty username).
