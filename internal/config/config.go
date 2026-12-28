@@ -145,9 +145,11 @@ func NewHTTPClient(insecure bool, caCertPath string, timeout time.Duration) (*ht
 		}
 		tlsCfg.RootCAs = pool
 	}
+	tr := http.DefaultTransport.(*http.Transport).Clone()
+	tr.TLSClientConfig = tlsCfg
 	return &http.Client{
 		Timeout:   timeout,
-		Transport: &http.Transport{TLSClientConfig: tlsCfg},
+		Transport: tr,
 	}, nil
 }
 

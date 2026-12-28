@@ -81,6 +81,10 @@ func TestNewHTTPClientInsecure(t *testing.T) {
 	if tr.TLSClientConfig.MinVersion != tls.VersionTLS12 {
 		t.Fatal("expected MinVersion TLS 1.2")
 	}
+	if tr.Proxy == nil || !tr.ForceAttemptHTTP2 || tr.IdleConnTimeout == 0 || tr.TLSHandshakeTimeout == 0 {
+		t.Fatalf("expected DefaultTransport settings to be preserved: Proxy=%v ForceAttemptHTTP2=%v IdleConnTimeout=%v TLSHandshakeTimeout=%v",
+			tr.Proxy != nil, tr.ForceAttemptHTTP2, tr.IdleConnTimeout, tr.TLSHandshakeTimeout)
+	}
 }
 
 func TestNewHTTPClientBadCACert(t *testing.T) {
