@@ -162,6 +162,23 @@ printf '%s\n' \
   | AZDO_SERVER_URL=... AZDO_PAT=... ./bin/azdomcp
 ```
 
+## Agent skill
+
+`skills/azdomcp` teaches an agent how to use these tools: which calls to make, list and
+log limits, and connection errors. Install it for Claude Code, Codex and Antigravity:
+
+```sh
+./scripts/skill.sh install                 # all three
+./scripts/skill.sh install claude          # one (claude | codex | antigravity)
+./scripts/skill.sh uninstall codex         # remove one
+./scripts/skill.sh uninstall               # remove all
+./scripts/skill.sh status
+```
+
+It creates a symlink to this repo, so keep the clone in place; if you move it, uninstall
+first. Start a new agent session after installing. The skill does not configure the MCP
+server itself: do that separately for each agent.
+
 ## Transports
 
 By default the server speaks **stdio** (one process per client, launched by the MCP
