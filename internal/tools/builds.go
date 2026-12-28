@@ -57,7 +57,7 @@ func registerBuilds(s *server.MCPServer, c *azdo.Client) {
 		if err != nil {
 			return errResult("get_build_definition(project=%q, definition_id=%d): %v", project, defID, err), nil
 		}
-		return mcp.NewToolResultJSON(def)
+		return jsonResult(def)
 	})
 
 	// list_builds
@@ -113,7 +113,7 @@ func registerBuilds(s *server.MCPServer, c *azdo.Client) {
 		if err != nil {
 			return errResult("get_build(project=%q, build_id=%d): %v", project, buildID, err), nil
 		}
-		return mcp.NewToolResultJSON(build)
+		return jsonResult(build)
 	})
 
 	// get_build_timeline
@@ -135,7 +135,7 @@ func registerBuilds(s *server.MCPServer, c *azdo.Client) {
 		if err != nil {
 			return errResult("get_build_timeline(project=%q, build_id=%d): %v", project, buildID, err), nil
 		}
-		return mcp.NewToolResultJSON(tl)
+		return jsonResult(tl)
 	})
 
 	// get_build_logs
@@ -191,7 +191,7 @@ func registerBuilds(s *server.MCPServer, c *azdo.Client) {
 		if err != nil {
 			return errResult("get_build_log(project=%q, build_id=%d, log_id=%d): %v", project, buildID, logID, err), nil
 		}
-		return mcp.NewToolResultJSON(map[string]any{
+		return jsonResult(map[string]any{
 			"build_id":     buildID,
 			"log_id":       logID,
 			"content":      content,

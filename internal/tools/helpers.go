@@ -107,7 +107,7 @@ func listResult(itemsKey string, items []json.RawMessage) (*mcp.CallToolResult, 
 	if items == nil {
 		items = []json.RawMessage{}
 	}
-	return mcp.NewToolResultJSON(map[string]any{
+	return jsonResult(map[string]any{
 		"count":  len(items),
 		itemsKey: items,
 	})
@@ -117,4 +117,14 @@ func listResult(itemsKey string, items []json.RawMessage) (*mcp.CallToolResult, 
 // error so the JSON-RPC session stays healthy).
 func errResult(format string, args ...any) *mcp.CallToolResult {
 	return mcp.NewToolResultError(fmt.Sprintf(format, args...))
+}
+
+// jsonResult returns data as JSON text. It does not use NewToolResultJSON, which
+// also copies the payload into structuredContent.
+func jsonResult(data any) (*mcp.CallToolResult, error) {
+	b, err := json.Marshal(data)
+	if err != nil {
+		return errResult("encode result: %v", err), nil
+	}
+	return mcp.NewToolResultText(string(b)), nil
 }

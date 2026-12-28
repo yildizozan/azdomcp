@@ -113,3 +113,19 @@ func TestUsableArgumentsReachTheServer(t *testing.T) {
 		}
 	}
 }
+
+// The payload goes out once, as text: also sending it as structuredContent
+// doubled every response.
+func TestPayloadIsSentOnce(t *testing.T) {
+	call := newHarness(t, emptyList)
+	for _, tc := range []struct{ tool, args string }{
+		{"list_projects", `{}`},
+		{"get_build", `{"project":"P","build_id":1}`},
+		{"get_build_log", `{"project":"P","build_id":1,"log_id":1}`},
+	} {
+		res, _ := call(tc.tool, tc.args)
+		if res.IsError || !json.Valid([]byte(res.text())) || res.StructuredContent != nil {
+			t.Errorf("%s: isError=%v structuredContent=%v text=%.60q", tc.tool, res.IsError, res.StructuredContent, res.text())
+		}
+	}
+}

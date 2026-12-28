@@ -62,7 +62,7 @@ func registerReleases(s *server.MCPServer, c *azdo.Client) {
 		if err != nil {
 			return errResult("get_release_definition(project=%q, definition_id=%d): %v", project, defID, err), nil
 		}
-		return mcp.NewToolResultJSON(def)
+		return jsonResult(def)
 	})
 
 	// list_releases
@@ -112,7 +112,7 @@ func registerReleases(s *server.MCPServer, c *azdo.Client) {
 		if err != nil {
 			return errResult("get_release(project=%q, release_id=%d): %v", project, releaseID, err), nil
 		}
-		return mcp.NewToolResultJSON(rel)
+		return jsonResult(rel)
 	})
 
 	// get_release_logs
@@ -146,7 +146,7 @@ func registerReleases(s *server.MCPServer, c *azdo.Client) {
 			if err != nil {
 				return errResult("get_release_logs(project=%q, release_id=%d, task_id=%d): %v", project, releaseID, task, err), nil
 			}
-			return mcp.NewToolResultJSON(map[string]any{
+			return jsonResult(map[string]any{
 				"release_id":     releaseID,
 				"environment_id": env,
 				"phase_id":       phase,
@@ -160,6 +160,6 @@ func registerReleases(s *server.MCPServer, c *azdo.Client) {
 		if err != nil {
 			return errResult("get_release_logs(project=%q, release_id=%d, aggregate): %v", project, releaseID, err), nil
 		}
-		return mcp.NewToolResultJSON(manifest)
+		return jsonResult(manifest)
 	})
 }
