@@ -1,9 +1,13 @@
 package main
 
 import (
+	"context"
+	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 )
 
 // Browsers send Origin on every POST. Refusing unknown origins stops a web page
@@ -32,5 +36,59 @@ func TestHTTPHandlerChecksOrigin(t *testing.T) {
 		if rec.Code != tc.want {
 			t.Errorf("Origin %q, Host %q: status %d, want %d", tc.origin, tc.host, rec.Code, tc.want)
 		}
+	}
+}
+
+// On shutdown a running request finishes, and a stream that never ends does not
+// keep the process alive past the grace period.
+func TestServeUntilDone(t *testing.T) {
+	for name, finishes := range map[string]bool{"request finishes": true, "stream is cut": false} {
+		t.Run(name, func(t *testing.T) {
+			started, release := make(chan struct{}), make(chan struct{})
+			defer close(release)
+			srv := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				close(started)
+				if finishes {
+					time.Sleep(100 * time.Millisecond)
+					w.Write([]byte("done"))
+					return
+				}
+				<-release
+			})}
+			ln, err := net.Listen("tcp", "127.0.0.1:0")
+			if err != nil {
+				t.Fatal(err)
+			}
+			ctx, stop := context.WithCancel(context.Background())
+			served := make(chan error, 1)
+			go func() { served <- serveUntilDone(ctx, srv, ln, 500*time.Millisecond) }()
+
+			body := make(chan string, 1)
+			go func() {
+				resp, err := http.Get("http://" + ln.Addr().String())
+				if err != nil {
+					body <- "cut"
+					return
+				}
+				defer resp.Body.Close()
+				b, _ := io.ReadAll(resp.Body)
+				body <- string(b)
+			}()
+			<-started
+			stop()
+
+			select {
+			case err := <-served:
+				if err != nil {
+					t.Errorf("serveUntilDone = %v", err)
+				}
+			case <-time.After(3 * time.Second):
+				t.Fatal("serveUntilDone did not return")
+			}
+			want := map[bool]string{true: "done", false: "cut"}[finishes]
+			if got := <-body; got != want {
+				t.Errorf("client got %q, want %q", got, want)
+			}
+		})
 	}
 }

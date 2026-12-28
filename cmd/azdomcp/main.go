@@ -7,10 +7,14 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"os"
+	"os/signal"
+	"syscall"
 
 	"github.com/mark3labs/mcp-go/server"
 
@@ -58,11 +62,14 @@ func main() {
 		log.Printf("azdomcp %s ready on http://%s%s (streamable http, stateless=%t) — collection %s/%s (api-version %s, release %s)",
 			version, cfg.HTTPAddr, cfg.HTTPPath, cfg.HTTPStateless,
 			cfg.ServerURL, cfg.Collection, cfg.APIVersion, cfg.ReleaseCoreAPIVersion)
-		srv := &http.Server{
-			Addr:    cfg.HTTPAddr,
-			Handler: newHTTPHandler(httpSrv, cfg.HTTPPath, cfg.HTTPAllowedOrigins),
+		srv := &http.Server{Handler: newHTTPHandler(httpSrv, cfg.HTTPPath, cfg.HTTPAllowedOrigins)}
+		ln, err := net.Listen("tcp", cfg.HTTPAddr)
+		if err == nil {
+			ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+			defer stop()
+			err = serveUntilDone(ctx, srv, ln, shutdownGrace)
 		}
-		if err := srv.ListenAndServe(); err != nil {
+		if err != nil {
 			fmt.Fprintf(os.Stderr, "azdomcp: http server error: %v\n", err)
 			os.Exit(1)
 		}
