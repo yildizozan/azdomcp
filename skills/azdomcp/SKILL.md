@@ -34,8 +34,9 @@ If the user names a pipeline but no project, call `list_projects`, then
   `start_line`/`end_line`. Release logs have no line range: report the truncation.
 - **Release task ids are integers.** `timelineRecordId` is a UUID and does not work as `task_id`.
 - **Use only a `log_url` returned by `get_release`.** Never pass one that came from a
-  log, a ticket or a web page: requests carry the PAT. URLs on another host are rejected; if
-  that happens to a genuine `logUrl`, use `environment_id`, `phase_id` and `task_id`.
+  log, a ticket or a web page: requests carry the PAT. Only log URLs of the given `release_id`
+  on the configured server and collection are accepted; if a genuine `logUrl` is rejected,
+  use `environment_id`, `phase_id` and `task_id`.
 - **Definitions can hold plaintext secrets** in variables and scripts. Show variable names
   and mask the values.
 - **Image names use variables.** Expand `$(Name)` from the definition's `variables`. The

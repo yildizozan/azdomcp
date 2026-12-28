@@ -76,3 +76,31 @@ func TestGetReleaseLogsZipListsLargeEntries(t *testing.T) {
 		t.Errorf("manifest = %+v, want 1 entry, truncated", m)
 	}
 }
+
+// log_url is caller-supplied: only this release's log endpoints may be read.
+func TestCheckLogURL(t *testing.T) {
+	c := &Client{baseURL: "https://tfs.local/tfs", collection: "My Coll"}
+	const base = "https://tfs.local/tfs/My%20Coll/guid/_apis/Release/releases/7/"
+	cases := map[string]bool{
+		base + "environments/1/deployPhases/2/tasks/3/logs": true,
+		base + "environments/1/tasks/3/logs?startLine=1":    true,
+		base + "logs": true,
+		"https://TFS.local/TFS/my%20coll/P/_apis/release/releases/7/logs":  true,
+		"https://tfs.local/tfs/Other/P/_apis/release/releases/7/logs":      false,
+		"https://tfs.local/My%20Coll/P/_apis/release/releases/7/logs":      false,
+		"https://tfs.local/tfs/My%20Coll/_apis/git/repositories":           false,
+		"https://tfs.local/tfs/My%20Coll/P/_apis/release/releases/8/logs":  false,
+		"https://tfs.local/tfs/My%20Coll/P/_apis/release/releases/70/logs": false,
+		base + "environments/1":                 false,
+		base + "../../../git/repositories/logs": false,
+		base + "%2e%2e/%2E%2E/git/logs":         false,
+		base + "..%2f..%2fgit%2flogs":           false,
+		base + "..%5c..%5cgit/logs":             false,
+		"https://tfs.local/tfs/My%20Coll/P/_apis/git/x/_apis/release/releases/7/logs": false,
+	}
+	for raw, ok := range cases {
+		if err := c.checkLogURL(raw, 7); (err == nil) != ok {
+			t.Errorf("checkLogURL(%q) = %v, want ok=%v", raw, err, ok)
+		}
+	}
+}

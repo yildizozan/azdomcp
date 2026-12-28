@@ -1,8 +1,10 @@
 package azdo
 
 import (
+	"errors"
 	"fmt"
 	"net/url"
+	"path"
 	"strings"
 )
 
@@ -64,4 +66,39 @@ func origin(u *url.URL) string {
 		}
 	}
 	return strings.ToLower(u.Scheme + "://" + u.Hostname() + ":" + port)
+}
+
+// checkLogURL accepts only a log URL of the given release in the configured
+// collection. checkSameOrigin alone would let a caller-supplied URL read any
+// path on the server with the PAT.
+func (c *Client) checkLogURL(rawURL string, releaseID int) error {
+	if err := c.checkSameOrigin(rawURL); err != nil {
+		return err
+	}
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return fmt.Errorf("bad url: %w", err)
+	}
+	base, err := url.Parse(c.baseURL)
+	if err != nil {
+		return fmt.Errorf("bad base url: %w", err)
+	}
+	// The server may treat an encoded slash or a backslash as a separator, and
+	// path.Clean changes any path with "." or ".." segments.
+	escaped := strings.ToLower(u.EscapedPath())
+	if strings.Contains(escaped, "%2f") || strings.Contains(u.Path, `\`) || path.Clean(u.Path) != u.Path {
+		return errors.New("path is not in canonical form")
+	}
+	prefix := base.Path + "/" + c.collection + "/"
+	if len(u.Path) < len(prefix) || !strings.EqualFold(u.Path[:len(prefix)], prefix) {
+		return fmt.Errorf("path is outside collection %q", c.collection)
+	}
+	// {project}/_apis/release/releases/{releaseID}[/...]/logs
+	want := fmt.Sprintf("/_apis/release/releases/%d/", releaseID)
+	rest := strings.ToLower(u.Path[len(prefix):])
+	project, tail, found := strings.Cut(rest, "/")
+	if !found || project == "" || !strings.HasPrefix("/"+tail, want) || !strings.HasSuffix(rest, "/logs") {
+		return fmt.Errorf("not a log URL of release %d", releaseID)
+	}
+	return nil
 }

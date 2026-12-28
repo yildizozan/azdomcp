@@ -108,7 +108,7 @@ func registerReleases(s *server.MCPServer, c *azdo.Client) {
 		mcp.WithInteger("environment_id", mcp.Description("Release environment (stage) ID — integer.")),
 		mcp.WithInteger("phase_id", mcp.Description("releaseDeployPhaseId — integer.")),
 		mcp.WithInteger("task_id", mcp.Description("ReleaseTask.id — integer (NOT the timelineRecordId UUID).")),
-		mcp.WithString("log_url", mcp.Description("Server-returned ReleaseTask.logUrl (preferred; from get_release).")),
+		mcp.WithString("log_url", mcp.Description("Server-returned ReleaseTask.logUrl of this release (preferred; from get_release).")),
 	)
 	s.AddTool(getLogs, func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		project, err := req.RequireString("project")
