@@ -28,12 +28,13 @@ def load_dotenv(path=".env"):
     the shell history and the conversation. Existing env vars take precedence."""
     if not os.path.exists(path):
         return
-    for line in open(path):
-        line = line.strip()
-        if not line or line.startswith("#") or "=" not in line:
-            continue
-        k, v = line.split("=", 1)
-        os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
+    with open(path) as f:
+        for line in f:
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            k, v = line.split("=", 1)
+            os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
 
 
 def need(name):
@@ -107,19 +108,19 @@ def main():
         print(f"[FAIL] get_build -> {raw[:300]}")
         print("\nIf this is an api-version error, retry with AZDO_API_VERSION=7.0 (Server 2022).")
         proc.stdin.close(); proc.kill(); sys.exit(1)
-    defn = build.get("definition", {})
+    defn = build.get("definition") or {}
     print(f"[ok] get_build: #{build.get('buildNumber')}  status={build.get('status')} "
           f"result={build.get('result')}  branch={build.get('sourceBranch')}")
     print(f"      definition: id={defn.get('id')} name={defn.get('name')!r}  "
-          f"requestedBy={build.get('requestedBy', {}).get('displayName')}")
+          f"requestedBy={(build.get('requestedBy') or {}).get('displayName')}")
 
     # 2) get_build_definition (pipeline details)
     if defn.get("id"):
         pdef, raw = call(proc, 11, "get_build_definition", {"project": project, "definition_id": defn["id"]})
         if pdef is not None:
-            proc_meta = pdef.get("process", {})
+            proc_meta = pdef.get("process") or {}
             print(f"[ok] get_build_definition: yaml={proc_meta.get('yamlFilename')} "
-                  f"repo={pdef.get('repository', {}).get('name')}")
+                  f"repo={(pdef.get('repository') or {}).get('name')}")
         else:
             print(f"[warn] get_build_definition -> {raw[:200]}")
 
@@ -131,8 +132,9 @@ def main():
         stages = [r for r in records if r.get("type") == "Stage"]
         print(f"[ok] get_build_timeline: {len(records)} records, {len(stages)} stages")
         for r in records:
-            if r.get("result") in ("failed", "canceled") and r.get("log", {}).get("id"):
-                failed_log_id = r["log"]["id"]
+            rec_log_id = (r.get("log") or {}).get("id")
+            if r.get("result") in ("failed", "canceled") and rec_log_id:
+                failed_log_id = rec_log_id
                 print(f"      FAILED {r.get('type')} {r.get('name')!r} -> log id {failed_log_id}")
     else:
         print(f"[warn] get_build_timeline -> {raw[:200]}")
