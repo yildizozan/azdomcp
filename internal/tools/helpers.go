@@ -37,12 +37,16 @@ func limitOf(req mcp.CallToolRequest) int {
 	}
 }
 
-// requireProject reads the project argument, which must not be blank: it becomes
-// a URL path segment.
+// requireProject reads the project argument, which must be a single non-empty
+// URL path segment (no ".", "..", or path separators).
 func requireProject(req mcp.CallToolRequest) (string, error) {
 	project, err := req.RequireString("project")
-	if err != nil || strings.TrimSpace(project) == "" {
+	trimmed := strings.TrimSpace(project)
+	if err != nil || trimmed == "" {
 		return "", errors.New("project is required")
+	}
+	if trimmed == "." || trimmed == ".." || strings.ContainsAny(project, `/\`) {
+		return "", fmt.Errorf("project %q must be a single path segment", project)
 	}
 	return project, nil
 }
