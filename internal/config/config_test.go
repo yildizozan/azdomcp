@@ -108,6 +108,21 @@ func TestLoadRejectsBadNumbers(t *testing.T) {
 	}
 }
 
+func TestLoadRejectsBadBooleans(t *testing.T) {
+	t.Setenv("AZDO_SERVER_URL", "https://tfs.local/tfs")
+	t.Setenv("AZDO_PAT", "tok")
+	for _, key := range []string{"AZDO_TLS_INSECURE", "AZDO_HTTP_STATELESS"} {
+		for _, v := range []string{"yes", "no", "tru"} {
+			t.Run(key+"="+v, func(t *testing.T) {
+				t.Setenv(key, v)
+				if _, err := Load(); err == nil || !strings.Contains(err.Error(), key) {
+					t.Errorf("err = %v, want an error naming %s", err, key)
+				}
+			})
+		}
+	}
+}
+
 func TestLoadAllowedOrigins(t *testing.T) {
 	t.Setenv("AZDO_SERVER_URL", "https://tfs.local/tfs")
 	t.Setenv("AZDO_PAT", "tok")

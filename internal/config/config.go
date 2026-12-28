@@ -78,12 +78,25 @@ func Load() (*Config, error) {
 		ReleaseCoreAPIVersion: getenv("AZDO_RELEASE_CORE_API_VERSION", "6.0"),
 		ReleaseLogAPIVersion:  getenv("AZDO_RELEASE_LOG_API_VERSION", "6.0-preview.2"),
 		CACertPath:            os.Getenv("AZDO_CA_CERT"),
-		TLSInsecure:           getbool("AZDO_TLS_INSECURE", false),
 		Transport:             strings.ToLower(getenv("AZDO_TRANSPORT", "stdio")),
 		HTTPAddr:              getenv("AZDO_HTTP_ADDR", "127.0.0.1:8080"),
 		HTTPPath:              "/" + strings.Trim(getenv("AZDO_HTTP_PATH", "/mcp"), "/"),
-		HTTPStateless:         getbool("AZDO_HTTP_STATELESS", false),
 		HTTPAllowedOrigins:    getlist("AZDO_HTTP_ALLOWED_ORIGINS"),
+	}
+
+	for _, b := range []struct {
+		key string
+		def bool
+		dst *bool
+	}{
+		{"AZDO_TLS_INSECURE", false, &c.TLSInsecure},
+		{"AZDO_HTTP_STATELESS", false, &c.HTTPStateless},
+	} {
+		v, err := getBool(b.key, b.def)
+		if err != nil {
+			return nil, err
+		}
+		*b.dst = v
 	}
 
 	var timeoutSecs, zipMaxBytes int
@@ -185,11 +198,16 @@ func getlist(key string) []string {
 	return out
 }
 
-func getbool(key string, def bool) bool {
-	if v := os.Getenv(key); v != "" {
-		if b, err := strconv.ParseBool(strings.TrimSpace(v)); err == nil {
-			return b
-		}
+// getBool reads a boolean setting. A set but unusable value is an error,
+// so a typo cannot silently fall back to the default.
+func getBool(key string, def bool) (bool, error) {
+	v := os.Getenv(key)
+	if v == "" {
+		return def, nil
 	}
-	return def
+	b, err := strconv.ParseBool(strings.TrimSpace(v))
+	if err != nil {
+		return false, fmt.Errorf("%s must be a boolean (true/false), got %q", key, v)
+	}
+	return b, nil
 }
