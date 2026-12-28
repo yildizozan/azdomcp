@@ -146,7 +146,7 @@ func (c *Client) decodeJSON(body io.Reader, budget *int, out any) error {
 		return fmt.Errorf("read response: %w", err)
 	}
 	if len(data) > *budget {
-		return fmt.Errorf("response exceeds AZDO_JSON_MAX_BYTES (%d bytes); lower list_limit, add a filter or omit include_all_properties", c.jsonMaxBytes)
+		return fmt.Errorf("response exceeds AZDO_JSON_MAX_BYTES (%d bytes); narrow the request (list_limit, filters, include_all_properties) or raise AZDO_JSON_MAX_BYTES", c.jsonMaxBytes)
 	}
 	*budget -= len(data)
 	if err := json.Unmarshal(data, out); err != nil {
