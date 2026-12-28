@@ -5,6 +5,7 @@
 package azdo
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -227,6 +228,8 @@ const maxErrorExcerpt = 500
 // parseError reads an ADO error body and wraps it with the HTTP status.
 func (c *Client) parseError(resp *http.Response) error {
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+	// The server starts its JSON errors with a BOM, which json.Unmarshal rejects.
+	body = bytes.TrimPrefix(body, []byte("\ufeff"))
 	var e ErrorResponse
 	if json.Unmarshal(body, &e) == nil && e.Message != "" {
 		return fmt.Errorf("azure devops %d: %s", resp.StatusCode, e.Message)

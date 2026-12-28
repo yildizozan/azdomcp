@@ -119,3 +119,18 @@ func TestHandles204NoContent(t *testing.T) {
 		t.Errorf("GetReleaseLogsZip 204 = %+v, %v; want empty manifest", m, err)
 	}
 }
+
+// The server starts its JSON error bodies with a UTF-8 byte order mark.
+func TestErrorBodyWithBOMReportsMessage(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusUnauthorized)
+		_, _ = w.Write([]byte("\ufeff" + `{"message":"TF400813: Client authentication required."}`))
+	}))
+	defer ts.Close()
+
+	_, err := newTestClient(ts).GetBuild(context.Background(), "P", 1)
+	want := "azure devops 401: TF400813: Client authentication required."
+	if err == nil || err.Error() != want {
+		t.Errorf("err = %v, want %q", err, want)
+	}
+}
