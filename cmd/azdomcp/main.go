@@ -55,14 +55,10 @@ func main() {
 
 	// Transport selected by AZDO_TRANSPORT (stdio|http).
 	if cfg.Transport == "http" {
-		httpSrv := server.NewStreamableHTTPServer(s,
-			server.WithEndpointPath(cfg.HTTPPath),
-			server.WithStateLess(cfg.HTTPStateless),
-		)
 		log.Printf("azdomcp %s ready on http://%s%s (streamable http, stateless=%t) — collection %s/%s (api-version %s, release %s)",
 			version, cfg.HTTPAddr, cfg.HTTPPath, cfg.HTTPStateless,
 			cfg.ServerURL, cfg.Collection, cfg.APIVersion, cfg.ReleaseCoreAPIVersion)
-		srv := &http.Server{Handler: newHTTPHandler(httpSrv, cfg.HTTPPath, cfg.HTTPAllowedOrigins)}
+		srv := &http.Server{Handler: newMCPHandler(s, cfg)}
 		ln, err := net.Listen("tcp", cfg.HTTPAddr)
 		if err == nil {
 			ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

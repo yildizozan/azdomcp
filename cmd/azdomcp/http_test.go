@@ -6,8 +6,13 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/mark3labs/mcp-go/server"
+
+	"azdomcp/internal/config"
 )
 
 // Browsers send Origin on every POST. Refusing unknown origins stops a web page
@@ -90,5 +95,27 @@ func TestServeUntilDone(t *testing.T) {
 				t.Errorf("client got %q, want %q", got, want)
 			}
 		})
+	}
+}
+
+// A browser on an allowed origin needs the preflight answered and the CORS
+// header on the reply, or it discards the response.
+func TestAllowedOriginGetsCORSHeaders(t *testing.T) {
+	h := newMCPHandler(server.NewMCPServer("test", "0"), &config.Config{
+		HTTPPath: "/mcp", HTTPStateless: true, HTTPAllowedOrigins: []string{"https://app.example"},
+	})
+	for _, method := range []string{http.MethodOptions, http.MethodPost} {
+		req := httptest.NewRequest(method, "/mcp", strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"ping"}`))
+		req.Header.Set("Origin", "https://app.example")
+		req.Header.Set("Content-Type", "application/json")
+		if method == http.MethodOptions {
+			req.Header.Set("Access-Control-Request-Method", "POST")
+			req.Header.Set("Access-Control-Request-Headers", "content-type")
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if got := rec.Header().Get("Access-Control-Allow-Origin"); rec.Code >= 300 || got != "https://app.example" {
+			t.Errorf("%s: status %d, Access-Control-Allow-Origin %q", method, rec.Code, got)
+		}
 	}
 }

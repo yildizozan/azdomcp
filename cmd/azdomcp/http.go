@@ -7,7 +7,20 @@ import (
 	"net/http"
 	"slices"
 	"time"
+
+	"github.com/mark3labs/mcp-go/server"
+
+	"azdomcp/internal/config"
 )
+
+// newMCPHandler serves s over Streamable HTTP as configured.
+func newMCPHandler(s *server.MCPServer, cfg *config.Config) http.Handler {
+	opts := []server.StreamableHTTPOption{server.WithStateLess(cfg.HTTPStateless)}
+	if len(cfg.HTTPAllowedOrigins) > 0 {
+		opts = append(opts, server.WithStreamableHTTPCORS(server.WithCORSAllowedOrigins(cfg.HTTPAllowedOrigins...)))
+	}
+	return newHTTPHandler(server.NewStreamableHTTPServer(s, opts...), cfg.HTTPPath, cfg.HTTPAllowedOrigins)
+}
 
 // newHTTPHandler serves mcp at path. A request with an Origin header comes from a
 // web page and is refused unless the origin is allowed; MCP clients send none.
