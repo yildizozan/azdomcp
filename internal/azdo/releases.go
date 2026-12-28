@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 )
 
 // ListReleaseDefinitions lists classic Release Management definitions in a project.
@@ -31,7 +32,9 @@ func (c *Client) ListReleases(ctx context.Context, project string, definitionID 
 	if definitionID > 0 {
 		u = addQuery(u, "definitionId", fmt.Sprintf("%d", definitionID))
 	}
-	u = addQuery(u, "statusFilter", statusFilter)
+	if !strings.EqualFold(statusFilter, "All") {
+		u = addQuery(u, "statusFilter", statusFilter)
+	}
 	u = addQuery(u, "queryOrder", "descending")
 	return getAllPaged[json.RawMessage](ctx, c, u, c.releaseCoreAPIVersion, limit)
 }

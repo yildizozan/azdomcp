@@ -71,8 +71,8 @@ func registerReleases(s *server.MCPServer, c *azdo.Client) {
 		mcp.WithString("project", mcp.Required(), mcp.Description("Project name or GUID.")),
 		mcp.WithInteger("definition_id", mcp.Description("Filter by release definition ID.")),
 		mcp.WithString("status_filter",
-			mcp.Description("Release status filter."),
-			mcp.Enum("Active", "Abandoned", "Draft", "Undefined", "All"),
+			mcp.Description("Release status filter (omit for all statuses)."),
+			mcp.Enum("Active", "Abandoned", "Draft", "Undefined"),
 		),
 		mcp.WithInteger("list_limit", mcp.Description("Max results (default 100, max 1000).")),
 	)

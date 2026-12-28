@@ -118,6 +118,9 @@ func TestUsableArgumentsReachTheServer(t *testing.T) {
 			t.Errorf("%s %s: isError=%v sent=%v, want %s", tc.tool, tc.args, res.IsError, seen, tc.want)
 		}
 	}
+	if res, seen := call("list_releases", `{"project":"P","status_filter":"All"}`); res.IsError || len(seen) != 1 || strings.Contains(seen[0], "statusFilter") {
+		t.Errorf("list_releases status_filter=All: isError=%v sent=%v, want statusFilter omitted", res.IsError, seen)
+	}
 }
 
 // The payload goes out once, as text: also sending it as structuredContent
