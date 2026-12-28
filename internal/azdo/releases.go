@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net/http"
 )
 
 // ListReleaseDefinitions lists classic Release Management definitions in a project.
@@ -73,6 +74,15 @@ func (c *Client) GetReleaseLogsZip(ctx context.Context, project string, releaseI
 	}
 	defer resp.Body.Close()
 
+	m := &ZipManifest{
+		Mode:    "aggregate",
+		Entries: []ZipEntry{},
+		Note:    "call get_release_logs again with environment_id/phase_id/task_id (or log_url from get_release) for the full text of a single task",
+	}
+	if resp.StatusCode == http.StatusNoContent {
+		return m, nil
+	}
+
 	data, err := io.ReadAll(io.LimitReader(resp.Body, c.zipMaxBytes+1))
 	if err != nil {
 		return nil, fmt.Errorf("download release logs zip: %w", err)
@@ -84,12 +94,6 @@ func (c *Client) GetReleaseLogsZip(ctx context.Context, project string, releaseI
 	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
 	if err != nil {
 		return nil, fmt.Errorf("open release logs zip: %w", err)
-	}
-
-	m := &ZipManifest{
-		Mode:    "aggregate",
-		Entries: []ZipEntry{},
-		Note:    "call get_release_logs again with environment_id/phase_id/task_id (or log_url from get_release) for the full text of a single task",
 	}
 	for _, f := range zr.File {
 		if len(m.Entries) >= c.zipMaxEntries {

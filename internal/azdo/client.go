@@ -120,9 +120,18 @@ func (c *Client) doRequest(ctx context.Context, rawURL, apiVersion, accept strin
 	if err != nil {
 		return nil, err
 	}
+	if resp.StatusCode == http.StatusNonAuthoritativeInfo {
+		defer resp.Body.Close()
+		return nil, fmt.Errorf("azure devops 203: server returned a sign-in/non-authoritative response — check AZDO_PAT (expired, invalid, or missing scope)")
+	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		defer resp.Body.Close()
 		return nil, c.parseError(resp)
+	}
+	if (accept == "application/json" || accept == "application/zip") &&
+		strings.HasPrefix(strings.ToLower(resp.Header.Get("Content-Type")), "text/html") {
+		defer resp.Body.Close()
+		return nil, fmt.Errorf("azure devops %d: expected %s but got text/html (likely a sign-in page — check AZDO_PAT and AZDO_SERVER_URL)", resp.StatusCode, accept)
 	}
 	return resp, nil
 }
@@ -134,6 +143,9 @@ func (c *Client) doJSON(ctx context.Context, rawURL, apiVersion string, out any)
 		return err
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusNoContent {
+		return nil
+	}
 	budget := c.jsonMaxBytes
 	return c.decodeJSON(resp.Body, &budget, out)
 }
@@ -161,6 +173,9 @@ func (c *Client) doRaw(ctx context.Context, rawURL, apiVersion string) (json.Raw
 	var out json.RawMessage
 	if err := c.doJSON(ctx, rawURL, apiVersion, &out); err != nil {
 		return nil, err
+	}
+	if out == nil {
+		return json.RawMessage("null"), nil
 	}
 	return out, nil
 }

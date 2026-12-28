@@ -74,3 +74,48 @@ func TestCheckRedirectAllowsHTTPSUpgrade(t *testing.T) {
 		}
 	}
 }
+
+// Azure DevOps Server returns HTTP 203 (or 200 HTML) with a sign-in page on bad PATs.
+func TestDoRequestRejects203AndHTMLSignIn(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.Contains(r.URL.Path, "logs") {
+			w.Header().Set("Content-Type", "text/html")
+			w.WriteHeader(http.StatusNonAuthoritativeInfo)
+			_, _ = w.Write([]byte("<html>Sign In</html>"))
+			return
+		}
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = w.Write([]byte("<html>Sign In</html>"))
+	}))
+	defer ts.Close()
+
+	c := newTestClient(ts)
+	if _, _, err := c.GetBuildLog(context.Background(), "P", 1, 1, 0, 0, 0); err == nil || !strings.Contains(err.Error(), "203") {
+		t.Errorf("203 log err = %v, want 203 auth error", err)
+	}
+	if _, err := c.GetBuild(context.Background(), "P", 1); err == nil || !strings.Contains(err.Error(), "text/html") {
+		t.Errorf("200 HTML JSON err = %v, want text/html auth error", err)
+	}
+}
+
+// Queued builds return HTTP 204 No Content for timeline and empty lists/zips.
+func TestHandles204NoContent(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer ts.Close()
+
+	c := newTestClient(ts)
+	tl, err := c.GetBuildTimeline(context.Background(), "P", 1)
+	if err != nil || string(tl) != "null" {
+		t.Errorf("GetBuildTimeline 204 = %s, %v; want null, nil", tl, err)
+	}
+	items, more, err := c.ListProjects(context.Background(), "", 10)
+	if err != nil || len(items) != 0 || more {
+		t.Errorf("ListProjects 204 = %d, %v, %v; want 0, false, nil", len(items), more, err)
+	}
+	m, err := c.GetReleaseLogsZip(context.Background(), "P", 1)
+	if err != nil || len(m.Entries) != 0 {
+		t.Errorf("GetReleaseLogsZip 204 = %+v, %v; want empty manifest", m, err)
+	}
+}

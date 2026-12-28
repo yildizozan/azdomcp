@@ -2,6 +2,7 @@ package azdo
 
 import (
 	"context"
+	"net/http"
 	"strconv"
 )
 
@@ -28,6 +29,11 @@ func getAllPaged[T any](ctx context.Context, c *Client, rawURL, apiVersion strin
 		resp, err := c.doRequest(ctx, u, apiVersion, "application/json")
 		if err != nil {
 			return nil, false, err
+		}
+		if resp.StatusCode == http.StatusNoContent {
+			resp.Body.Close()
+			cont = ""
+			break
 		}
 		var env listEnvelope[T]
 		derr := c.decodeJSON(resp.Body, &budget, &env)
