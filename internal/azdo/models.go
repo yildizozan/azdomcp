@@ -20,7 +20,7 @@ type ErrorResponse struct {
 // ZipEntry describes one file inside an aggregate release-logs ZIP.
 type ZipEntry struct {
 	Name      string `json:"name"`
-	SizeBytes int64  `json:"size_bytes"`
+	SizeBytes uint64 `json:"size_bytes"`
 }
 
 // ZipManifest is returned instead of raw ZIP bytes for aggregate release logs.

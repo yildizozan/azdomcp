@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"encoding/binary"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -75,6 +76,81 @@ func TestGetReleaseLogsZipListsLargeEntries(t *testing.T) {
 	if m, _ = c.GetReleaseLogsZip(context.Background(), "P", 1); len(m.Entries) != 1 || !m.Truncated {
 		t.Errorf("manifest = %+v, want 1 entry, truncated", m)
 	}
+}
+
+func TestGetReleaseLogsZipPreservesLargeUint64Size(t *testing.T) {
+	const bigSize uint64 = 1<<63 + 42
+	raw := makeZip64Header(t, "huge.log", bigSize)
+	ado := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write(raw)
+	}))
+	defer ado.Close()
+
+	c := newTestClient(ado)
+	c.zipMaxBytes, c.zipMaxEntries = 1<<20, 500
+	m, err := c.GetReleaseLogsZip(context.Background(), "P", 1)
+	if err != nil {
+		t.Fatalf("GetReleaseLogsZip: %v", err)
+	}
+	if len(m.Entries) != 1 || m.Entries[0].SizeBytes != bigSize {
+		t.Fatalf("entries = %+v, want size_bytes=%d", m.Entries, bigSize)
+	}
+}
+
+func makeZip64Header(t *testing.T, name string, uncompSize uint64) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	nb := []byte(name)
+	lfhOff := uint32(buf.Len())
+	binary.Write(&buf, binary.LittleEndian, uint32(0x04034b50))
+	binary.Write(&buf, binary.LittleEndian, uint16(45))
+	binary.Write(&buf, binary.LittleEndian, uint16(0))
+	binary.Write(&buf, binary.LittleEndian, uint16(0))
+	binary.Write(&buf, binary.LittleEndian, uint16(0))
+	binary.Write(&buf, binary.LittleEndian, uint16(0))
+	binary.Write(&buf, binary.LittleEndian, uint32(0))
+	binary.Write(&buf, binary.LittleEndian, uint32(0))
+	binary.Write(&buf, binary.LittleEndian, uint32(0))
+	binary.Write(&buf, binary.LittleEndian, uint16(len(nb)))
+	binary.Write(&buf, binary.LittleEndian, uint16(0))
+	buf.Write(nb)
+
+	cdOff := uint32(buf.Len())
+	var extra bytes.Buffer
+	binary.Write(&extra, binary.LittleEndian, uint16(0x0001))
+	binary.Write(&extra, binary.LittleEndian, uint16(8))
+	binary.Write(&extra, binary.LittleEndian, uncompSize)
+
+	binary.Write(&buf, binary.LittleEndian, uint32(0x02014b50))
+	binary.Write(&buf, binary.LittleEndian, uint16(45))
+	binary.Write(&buf, binary.LittleEndian, uint16(45))
+	binary.Write(&buf, binary.LittleEndian, uint16(0))
+	binary.Write(&buf, binary.LittleEndian, uint16(0))
+	binary.Write(&buf, binary.LittleEndian, uint16(0))
+	binary.Write(&buf, binary.LittleEndian, uint16(0))
+	binary.Write(&buf, binary.LittleEndian, uint32(0))
+	binary.Write(&buf, binary.LittleEndian, uint32(0))
+	binary.Write(&buf, binary.LittleEndian, uint32(0xffffffff))
+	binary.Write(&buf, binary.LittleEndian, uint16(len(nb)))
+	binary.Write(&buf, binary.LittleEndian, uint16(extra.Len()))
+	binary.Write(&buf, binary.LittleEndian, uint16(0))
+	binary.Write(&buf, binary.LittleEndian, uint16(0))
+	binary.Write(&buf, binary.LittleEndian, uint16(0))
+	binary.Write(&buf, binary.LittleEndian, uint32(0))
+	binary.Write(&buf, binary.LittleEndian, lfhOff)
+	buf.Write(nb)
+	buf.Write(extra.Bytes())
+
+	cdSize := uint32(buf.Len()) - cdOff
+	binary.Write(&buf, binary.LittleEndian, uint32(0x06054b50))
+	binary.Write(&buf, binary.LittleEndian, uint16(0))
+	binary.Write(&buf, binary.LittleEndian, uint16(0))
+	binary.Write(&buf, binary.LittleEndian, uint16(1))
+	binary.Write(&buf, binary.LittleEndian, uint16(1))
+	binary.Write(&buf, binary.LittleEndian, cdSize)
+	binary.Write(&buf, binary.LittleEndian, cdOff)
+	binary.Write(&buf, binary.LittleEndian, uint16(0))
+	return buf.Bytes()
 }
 
 // log_url is caller-supplied: only this release's log endpoints may be read.

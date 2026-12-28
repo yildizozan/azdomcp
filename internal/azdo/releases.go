@@ -100,7 +100,7 @@ func (c *Client) GetReleaseLogsZip(ctx context.Context, project string, releaseI
 			m.Truncated = true
 			break
 		}
-		m.Entries = append(m.Entries, ZipEntry{Name: f.Name, SizeBytes: int64(f.UncompressedSize64)})
+		m.Entries = append(m.Entries, ZipEntry{Name: f.Name, SizeBytes: f.UncompressedSize64})
 	}
 	return m, nil
 }
