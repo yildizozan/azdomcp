@@ -23,10 +23,10 @@ data:
   AZDO_RELEASE_LOG_API_VERSION: {{ . | quote }}
   {{- end }}
   {{- with .Values.azdo.timeoutSecs }}
-  AZDO_TIMEOUT_SECS: {{ . | quote }}
+  AZDO_TIMEOUT_SECS: {{ . | int64 | quote }}
   {{- end }}
   {{- with .Values.azdo.logMaxBytes }}
-  AZDO_LOG_MAX_BYTES: {{ . | quote }}
+  AZDO_LOG_MAX_BYTES: {{ . | int64 | quote }}
   {{- end }}
   {{- if .Values.azdo.tlsInsecure }}
   AZDO_TLS_INSECURE: "true"
