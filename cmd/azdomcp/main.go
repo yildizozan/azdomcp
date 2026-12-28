@@ -11,7 +11,6 @@ import (
 	"fmt"
 	"log"
 	"net"
-	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
@@ -58,7 +57,7 @@ func main() {
 		log.Printf("azdomcp %s ready on http://%s%s (streamable http, stateless=%t) — collection %s/%s (api-version %s, release %s)",
 			version, cfg.HTTPAddr, cfg.HTTPPath, cfg.HTTPStateless,
 			cfg.ServerURL, cfg.Collection, cfg.APIVersion, cfg.ReleaseCoreAPIVersion)
-		srv := &http.Server{Handler: newMCPHandler(s, cfg)}
+		srv := newHTTPServer(s, cfg)
 		ln, err := net.Listen("tcp", cfg.HTTPAddr)
 		if err == nil {
 			ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

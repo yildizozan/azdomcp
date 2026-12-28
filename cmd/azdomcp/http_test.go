@@ -119,3 +119,13 @@ func TestAllowedOriginGetsCORSHeaders(t *testing.T) {
 		}
 	}
 }
+
+func TestNewHTTPServerSetsTimeoutsWithoutCuttingSSE(t *testing.T) {
+	srv := newHTTPServer(server.NewMCPServer("test", "0"), &config.Config{HTTPPath: "/mcp"})
+	if srv.ReadHeaderTimeout <= 0 || srv.IdleTimeout <= 0 {
+		t.Fatalf("timeouts = ReadHeader:%v Idle:%v, want both > 0", srv.ReadHeaderTimeout, srv.IdleTimeout)
+	}
+	if srv.ReadTimeout != 0 || srv.WriteTimeout != 0 {
+		t.Fatalf("ReadTimeout=%v WriteTimeout=%v, want 0 so SSE streams stay open", srv.ReadTimeout, srv.WriteTimeout)
+	}
+}

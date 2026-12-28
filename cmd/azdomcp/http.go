@@ -37,7 +37,21 @@ func newHTTPHandler(mcp http.Handler, path string, allowedOrigins []string) http
 }
 
 // shutdownGrace is shorter than Kubernetes' default 30s termination period.
-const shutdownGrace = 20 * time.Second
+const (
+	shutdownGrace         = 20 * time.Second
+	httpReadHeaderTimeout = 10 * time.Second
+	httpIdleTimeout       = 120 * time.Second
+)
+
+// newHTTPServer builds the Streamable HTTP server with timeouts that guard
+// against slow headers and idle sockets without cutting long-lived SSE streams.
+func newHTTPServer(s *server.MCPServer, cfg *config.Config) *http.Server {
+	return &http.Server{
+		Handler:           newMCPHandler(s, cfg),
+		ReadHeaderTimeout: httpReadHeaderTimeout,
+		IdleTimeout:       httpIdleTimeout,
+	}
+}
 
 // serveUntilDone serves on ln until ctx is done, then lets running requests
 // finish for up to grace before closing what is left (e.g. open event streams).
