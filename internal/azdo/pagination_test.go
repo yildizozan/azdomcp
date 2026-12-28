@@ -133,3 +133,46 @@ func TestResponseSizeCap(t *testing.T) {
 		t.Errorf("single object: err = %v, want a size error", err)
 	}
 }
+
+func TestGetAllPagedLimitZeroStopsAfterFirstPage(t *testing.T) {
+	calls := 0
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		w.Header().Set("x-ms-continuationtoken", "PAGE2")
+		_, _ = w.Write([]byte(`{"count":1,"value":[{"id":"a"}]}`))
+	}))
+	defer ts.Close()
+
+	items, more, err := newTestClient(ts).ListProjects(context.Background(), "", 0)
+	if err != nil {
+		t.Fatalf("ListProjects: %v", err)
+	}
+	if calls != 1 || len(items) != 1 || !more {
+		t.Fatalf("got calls=%d items=%d more=%v; want 1, 1, true", calls, len(items), more)
+	}
+}
+
+func TestGetAllPagedStopsOnRepeatedTokenAndShrinksTop(t *testing.T) {
+	var tops []string
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		tops = append(tops, r.URL.Query().Get("$top"))
+		w.Header().Set("x-ms-continuationtoken", "STUCK")
+		if len(tops) == 1 {
+			_, _ = w.Write([]byte(`{"count":2,"value":[{"id":"a"},{"id":"b"}]}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"count":0,"value":[]}`))
+	}))
+	defer ts.Close()
+
+	items, more, err := newTestClient(ts).ListProjects(context.Background(), "", 5)
+	if err != nil {
+		t.Fatalf("ListProjects: %v", err)
+	}
+	if len(items) != 2 || !more {
+		t.Fatalf("got items=%d more=%v; want 2, true", len(items), more)
+	}
+	if len(tops) != 2 || tops[0] != "5" || tops[1] != "3" {
+		t.Fatalf("$top sequence = %v; want [5 3]", tops)
+	}
+}

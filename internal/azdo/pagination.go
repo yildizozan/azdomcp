@@ -11,16 +11,18 @@ import (
 // The bool reports that the list may be incomplete: the server offered another
 // page, or the limit was reached (the server does not always say).
 func getAllPaged[T any](ctx context.Context, c *Client, rawURL, apiVersion string, limit int) ([]T, bool, error) {
+	const maxPages = 100
 	var out []T
 	cont := ""
+	seen := map[string]struct{}{}
 	budget := c.jsonMaxBytes
-	for {
+	for page := 0; page < maxPages; page++ {
 		u := rawURL
 		if cont != "" {
 			u = addQuery(u, "continuationToken", cont)
 		}
 		if limit > 0 {
-			u = addQuery(u, "$top", strconv.Itoa(pageSize(limit)))
+			u = addQuery(u, "$top", strconv.Itoa(pageSize(limit-len(out))))
 		}
 
 		resp, err := c.doRequest(ctx, u, apiVersion, "application/json")
@@ -36,9 +38,13 @@ func getAllPaged[T any](ctx context.Context, c *Client, rawURL, apiVersion strin
 		}
 
 		out = append(out, env.Value...)
-		if cont == "" || (limit > 0 && len(out) >= limit) {
+		if cont == "" || limit <= 0 || len(out) >= limit {
 			break
 		}
+		if _, dup := seen[cont]; dup {
+			break
+		}
+		seen[cont] = struct{}{}
 	}
 	more := cont != "" || (limit > 0 && len(out) >= limit)
 	if limit > 0 && len(out) > limit {
